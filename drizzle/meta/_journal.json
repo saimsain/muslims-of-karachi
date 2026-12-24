@@ -15,6 +15,13 @@
       "when": 1798074314718,
       "tag": "0001_times_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798105497766,
+      "tag": "0002_close_tables",
+      "breakpoints": true
     }
   ]
 }

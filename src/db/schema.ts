@@ -17,6 +17,9 @@ export const reviewStatus = pgEnum("review_status", ["pending", "approved", "rej
 export const suggestionKind = pgEnum("suggestion_kind", ["edit", "report"]);
 export const timesSource = pgEnum("times_source", ["admin", "community"]);
 
+// Row level security is on for every table, with no policies: hosts such as Supabase also offer tables over the web,
+// and this keeps that door shut. The site connects as the tables' owner, which the rule does not bind.
+
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
@@ -25,14 +28,14 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   role: userRole("role").notNull().default("member"),
   createdAt: createdAt(),
-}, (t) => [check("users_contact", sql`${t.phone} is not null or ${t.email} is not null`)]);
+}, (t) => [check("users_contact", sql`${t.phone} is not null or ${t.email} is not null`)]).enableRLS();
 
 export const sessions = pgTable("sessions", {
   tokenHash: text("token_hash").primaryKey(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   expiresAt: at("expires_at").notNull(),
   createdAt: createdAt(),
-}, (t) => [index("sessions_user").on(t.userId)]);
+}, (t) => [index("sessions_user").on(t.userId)]).enableRLS();
 
 export const passwordResets = pgTable("password_resets", {
   tokenHash: text("token_hash").primaryKey(),
@@ -40,7 +43,7 @@ export const passwordResets = pgTable("password_resets", {
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   expiresAt: at("expires_at").notNull(),
   usedAt: at("used_at"),
-});
+}).enableRLS();
 
 export const mosques = pgTable("mosques", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -84,14 +87,14 @@ export const mosques = pgTable("mosques", {
   index("mosques_status_town").on(t.status, t.town),
   index("mosques_vouched_by").on(t.vouchedBy),
   check("mosques_name", sql`${t.nameEn} is not null or ${t.nameUr} is not null`),
-]);
+]).enableRLS();
 
 /** Who runs which mosque. One caretaker per mosque in V1, which the unique index enforces. */
 export const memberships = pgTable("memberships", {
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   mosqueId: uuid("mosque_id").notNull().references(() => mosques.id, { onDelete: "cascade" }),
   createdAt: createdAt(),
-}, (t) => [primaryKey({ columns: [t.userId, t.mosqueId] }), uniqueIndex("memberships_one_per_mosque").on(t.mosqueId)]);
+}, (t) => [primaryKey({ columns: [t.userId, t.mosqueId] }), uniqueIndex("memberships_one_per_mosque").on(t.mosqueId)]).enableRLS();
 
 export const claims = pgTable("claims", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -107,7 +110,7 @@ export const claims = pgTable("claims", {
 }, (t) => [
   index("claims_status").on(t.status, t.createdAt),
   uniqueIndex("claims_one_open").on(t.mosqueId, t.userId).where(sql`${t.status} = 'pending'`),
-]);
+]).enableRLS();
 
 export const invites = pgTable("invites", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -125,7 +128,7 @@ export const invites = pgTable("invites", {
 }, (t) => [
   index("invites_mosque").on(t.invitingMosqueId),
   check("invites_target", sql`(${t.targetMosqueId} is null) <> (${t.newName} is null)`),
-]);
+]).enableRLS();
 
 export const suggestions = pgTable("suggestions", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -141,14 +144,14 @@ export const suggestions = pgTable("suggestions", {
   decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
   decidedAt: at("decided_at"),
   createdAt: createdAt(),
-}, (t) => [index("suggestions_open").on(t.status, t.mosqueId)]);
+}, (t) => [index("suggestions_open").on(t.status, t.mosqueId)]).enableRLS();
 
 /** One "these times are right" per sender, per mosque, per day. */
 export const confirmations = pgTable("confirmations", {
   mosqueId: uuid("mosque_id").notNull().references(() => mosques.id, { onDelete: "cascade" }),
   senderHash: text("sender_hash").notNull(),
   day: date("day").notNull(),
-}, (t) => [primaryKey({ columns: [t.mosqueId, t.senderHash, t.day] })]);
+}, (t) => [primaryKey({ columns: [t.mosqueId, t.senderHash, t.day] })]).enableRLS();
 
 /** Every change to a listing, so a moderator can see and undo what happened. */
 export const history = pgTable("history", {
@@ -159,15 +162,15 @@ export const history = pgTable("history", {
   before: jsonb("before").$type<Record<string, unknown>>().notNull().default({}),
   after: jsonb("after").$type<Record<string, unknown>>().notNull().default({}),
   createdAt: createdAt(),
-}, (t) => [index("history_mosque").on(t.mosqueId, t.createdAt)]);
+}, (t) => [index("history_mosque").on(t.mosqueId, t.createdAt)]).enableRLS();
 
 export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),
   count: integer("count").notNull(),
   resetAt: at("reset_at").notNull(),
-});
+}).enableRLS();
 
-export const settings = pgTable("settings", { key: text("key").primaryKey(), value: text("value").notNull() });
+export const settings = pgTable("settings", { key: text("key").primaryKey(), value: text("value").notNull() }).enableRLS();
 
 export type Mosque = typeof mosques.$inferSelect;
 export type User = typeof users.$inferSelect;

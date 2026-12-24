@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { appSecret } from "@/db/settings";
 
 const N = 2 ** 15, R = 8, P = 1, LEN = 32;
 const derive = (password: string, salt: Buffer, n: number, r: number, p: number, len: number) =>
@@ -21,8 +22,8 @@ export const newToken = () => randomBytes(32).toString("base64url");
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 function secret() {
-  const s = process.env.APP_SECRET;
-  if (s && s.length >= 24) return s;
+  const s = appSecret();
+  if (s) return s;
   if (process.env.NODE_ENV === "production") throw new Error("APP_SECRET must be set to a long random string");
   return "local-development-only-secret";
 }

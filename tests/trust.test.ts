@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/connect";
 import { claims, history, invites, memberships, mosques, sessions, suggestions, type Mosque, type User } from "@/db/schema";
@@ -305,6 +305,11 @@ it("seeding again adds nothing, and gives way when an address is taken", async (
   expect(added).toBeGreaterThan(2500);
   expect((await fresh.select().from(mosques).where(eq(mosques.osmId, first!.osm)))[0]!.slug).toBe(`${first!.slug}-2`);
   expect(await seedMosques(fresh)).toBe(0);
+});
+it("every table is closed to the web access a host may add", async () => {
+  const { rows } = await db.execute(sql`select relname, relrowsecurity as shut from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace`) as unknown as { rows: { relname: string; shut: boolean }[] };
+  expect(rows.length).toBeGreaterThan(9);
+  expect(rows.filter((r) => !r.shut)).toEqual([]);
 });
 it("public data never says who runs a mosque or who vouched for it", async () => {
   const keys = Object.keys((await m.listMosques(db))[0]!);

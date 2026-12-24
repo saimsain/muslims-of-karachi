@@ -30,18 +30,18 @@ Then open http://localhost:3000. The first page takes about half a minute becaus
 Any host that runs Node, plus any Postgres database. Suggested, both free to start: Vercel for the site and Supabase or Neon for the database, each from your own account. Vercel's free plan only builds commits made by the account's owner.
 
 1. Set the variables below on the host.
-2. With `DATABASE_URL` set on your own computer, run `npm run db:migrate`, then `npm run db:seed`. Seeding only adds mosques that are missing, so it never overwrites edits.
+2. On Vercel each live deploy prepares the database by itself. Elsewhere, with `DATABASE_URL` set on your own computer, run `npm run db:setup`. It only adds mosques that are missing, so it never overwrites edits.
 3. Build with `npm run build` and start with `npm start`.
 4. Make your account on the live site, then run `npm run moderator -- <your number>` once.
 
 | Variable | Needed | Use |
 |---|---|---|
-| `DATABASE_URL` | yes | Postgres address |
+| `DATABASE_URL` | yes | Postgres address. `POSTGRES_URL`, which Vercel sets when you connect Supabase to it, works too |
 | `DATABASE_SSL` | if the database requires it | `require` |
-| `DATABASE_CA` | on Supabase | The certificate to trust, as text. Leave `sslmode` out of the address then |
-| `DATABASE_POOL` | on Vercel and similar | `1` or `2`, with the database's transaction pooler address |
+| `DATABASE_CA` | if the database signs its own certificate | The certificate to trust, as text. Supabase's is built in |
+| `DATABASE_POOL` | no | Connections per copy of the site: 10, or 3 on Vercel. On such hosts use it with the database's transaction pooler address |
 | `TRUSTED_IP_HEADER` | behind Cloudflare | `cf-connecting-ip` |
-| `APP_SECRET` | yes | Long random text |
+| `APP_SECRET` | no | Long random text. Without it one is worked out from the database address |
 | `NEXT_PUBLIC_SITE_URL` | yes, at build time | Public address, used in invite links |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | no | Shows a link for sending a photo of a mosque's times board |
 

@@ -29,8 +29,8 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run db:migrate
-      - run: npm run db:seed
+      - run: npm run db:setup
+      - run: npm run db:setup # Again, as every deploy does.
       - run: npm test
   browser:
     runs-on: ubuntu-latest
