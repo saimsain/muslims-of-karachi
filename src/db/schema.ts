@@ -58,6 +58,8 @@ export const mosques = pgTable("mosques", {
   osmId: text("osm_id").unique(),
   /** Set on a listing that came from Google Maps, so they can all be found, or taken off, together. */
   googleId: text("google_id").unique(),
+  /** From Google Maps, and neither a moderator nor a caretaker has looked at it. */
+  unchecked: boolean("unchecked").notNull().default(false),
   status: mosqueStatus("status").notNull().default("published"),
 
   isVerified: boolean("is_verified").notNull().default(false),
@@ -173,6 +175,23 @@ export const rateLimits = pgTable("rate_limits", {
 }).enableRLS();
 
 export const settings = pgTable("settings", { key: text("key").primaryKey(), value: text("value").notNull() }).enableRLS();
+
+/** Every place on Google Maps the monthly check has looked at, mosque or not, so that each is weighed only once. */
+export const googlePlaces = pgTable("google_places", {
+  googleId: text("google_id").primaryKey(),
+  latitude: doublePrecision("latitude").notNull(),
+  longitude: doublePrecision("longitude").notNull(),
+  firstSeen: at("first_seen").notNull().defaultNow(),
+}).enableRLS();
+/** One row for each part of Karachi in each monthly check. */
+export const googleChecks = pgTable("google_checks", {
+  runId: text("run_id").primaryKey(),
+  area: text("area").notNull(),
+  places: integer("places").notNull(),
+  added: integer("added").notNull(),
+  moved: integer("moved").notNull(),
+  createdAt: createdAt(),
+}).enableRLS();
 
 export type Mosque = typeof mosques.$inferSelect;
 export type User = typeof users.$inferSelect;

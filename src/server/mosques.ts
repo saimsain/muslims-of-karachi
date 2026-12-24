@@ -33,7 +33,7 @@ export const publicColumns = {
   timesSource: mosques.timesSource, timesUpdatedAt: mosques.timesUpdatedAt, timesConfirmedAt: mosques.timesConfirmedAt, timesDates: mosques.timesDates,
   holdsJumuah: mosques.holdsJumuah, womensSpace: mosques.womensSpace, womensNote: mosques.womensNote,
   parking: mosques.parking, wheelchair: mosques.wheelchair, jumuahLanguage: mosques.jumuahLanguage, notes: mosques.notes,
-  fromOsm: sql<boolean>`${mosques.osmId} is not null`, fromGoogle: sql<boolean>`${mosques.googleId} is not null`,
+  fromOsm: sql<boolean>`${mosques.osmId} is not null`, unchecked: mosques.unchecked,
 };
 const published = eq(mosques.status, "published");
 export type PublicMosque = Awaited<ReturnType<typeof listMosques>>[number];
@@ -186,18 +186,20 @@ export async function confirmTimes(db: Db, mosqueId: string, seen: string, sende
   });
 }
 
+/** Who a correction is from, when it comes from the monthly Google Maps check. */
+export const GOOGLE = "google";
 const newSlug = (nameEn: string | null, area: string | null) => {
   const base = [nameEn ?? "masjid", area].filter(Boolean).join(" ").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60).replace(/-$/, "");
   return `${base || "masjid"}-${randomBytes(3).toString("hex")}`;
 };
-async function insertPending(tx: Tx, input: { nameEn?: string | null; nameUr?: string | null; latitude?: number; longitude?: number; address?: string | null }, actorId: string | null) {
-  const { nameEn = null, nameUr = null, latitude, longitude, address = null } = input;
+export async function insertPending(tx: Tx, input: { googleId?: string; nameEn?: string | null; nameUr?: string | null; latitude?: number; longitude?: number; address?: string | null }, actorId: string | null) {
+  const { nameEn = null, nameUr = null, latitude, longitude, address = null, googleId } = input;
   if (!nameEn && !nameUr) throw new AppError("err.mosqueName");
   if (latitude === undefined || longitude === undefined) throw new AppError("err.pin");
   const place = placeOf(latitude, longitude);
   if (!place.town) throw new AppError("err.outside");
-  const [m] = await tx.insert(mosques).values({ slug: newSlug(nameEn, place.area), nameEn, nameUr, latitude, longitude, address, ...place, status: "pending" }).returning();
-  await record(tx, m!.id, actorId, "submitted");
+  const [m] = await tx.insert(mosques).values({ slug: newSlug(nameEn, place.area), nameEn, nameUr, latitude, longitude, address, googleId, unchecked: !!googleId, ...place, status: "pending" }).returning();
+  await record(tx, m!.id, actorId, googleId ? "google" : "submitted");
   return m!;
 }
 const identityInput = changesSchema.pick({ nameEn: true, nameUr: true, latitude: true, longitude: true, address: true });
@@ -316,6 +318,7 @@ async function giveMosque(tx: Tx, m: Mosque, userId: string, via: "claim" | "inv
   await tx.update(mosques).set({ isVerified: true, verifiedVia: via, verifiedAt: new Date(), vouchedBy, needsReview: false, updatedAt: new Date() }).where(eq(mosques.id, m.id));
   await tx.update(claims).set({ status: "closed", decidedAt: new Date() }).where(and(eq(claims.mosqueId, m.id), eq(claims.status, "pending"), ne(claims.userId, userId)));
   await tx.update(claims).set({ status: "approved", decidedAt: new Date(), decidedBy: actorId }).where(and(eq(claims.mosqueId, m.id), eq(claims.status, "pending"), eq(claims.userId, userId)));
+  await tx.update(suggestions).set({ status: "closed", decidedAt: new Date() }).where(and(eq(suggestions.mosqueId, m.id), eq(suggestions.senderHash, GOOGLE), eq(suggestions.status, "pending")));
   // Record the listing as it stood, so revoking can put it back.
   await record(tx, m.id, actorId, `verified:${via}`, snapshot(m), { userId, vouchedBy });
 }
@@ -352,6 +355,7 @@ export async function decideSuggestion(db: Db, user: User, suggestionId: string,
       .where(and(eq(suggestions.id, suggestionId), eq(suggestions.status, "pending"))).returning();
     if (!s) throw new AppError("err.alreadyDecided");
     if (approve && s.kind === "edit") await applyChanges(tx, m, parse(changesSchema, s.changes), user.id, "suggestion", "community");
+    if (approve && s.kind === "edit" && s.moderatorOnly && m.unchecked) await tx.update(mosques).set({ unchecked: false }).where(eq(mosques.id, m.id));
   });
 }
 export async function setStatus(db: Db, mod: User, mosqueId: string, status: "published" | "hidden") {
@@ -359,7 +363,7 @@ export async function setStatus(db: Db, mod: User, mosqueId: string, status: "pu
   await db.transaction(async (tx) => {
     const m = await lockMosque(tx, mosqueId);
     if (m.status === status) return;
-    await tx.update(mosques).set({ status, updatedAt: new Date() }).where(eq(mosques.id, m.id));
+    await tx.update(mosques).set({ status, ...(status === "published" ? { unchecked: false } : {}), updatedAt: new Date() }).where(eq(mosques.id, m.id));
     if (status === "hidden") await tx.update(invites).set({ revokedAt: new Date() }).where(and(eq(invites.invitingMosqueId, m.id), openInvite()));
     await record(tx, m.id, mod.id, status, { status: m.status }, { status });
   });
@@ -390,6 +394,8 @@ export async function clearReview(db: Db, mod: User, mosqueId: string) {
 
 const person = { name: users.name, phone: users.phone, email: users.email };
 export const VERIFIED_SHOWN = 50;
+/** What people sent in comes first, so a long list from Google can never hide it. */
+export const QUEUE_SHOWN = 200;
 /** `find` narrows the verified list, which grows without end, by mosque, place or caretaker. */
 export async function moderationQueue(db: Db, mod: User, find = "") {
   moderator(mod);
@@ -399,10 +405,10 @@ export async function moderationQueue(db: Db, mod: User, find = "") {
   const listing = { id: mosques.id, slug: mosques.slug, nameEn: mosques.nameEn, nameUr: mosques.nameUr, area: mosques.area, town: mosques.town, latitude: mosques.latitude, longitude: mosques.longitude, status: mosques.status };
   const [openClaims, newMosques, openSuggestions, review, verified, hidden] = await Promise.all([
     db.select({ claim: claims, mosque: listing, person }).from(claims).innerJoin(mosques, eq(mosques.id, claims.mosqueId)).innerJoin(users, eq(users.id, claims.userId)).where(eq(claims.status, "pending")).orderBy(asc(claims.createdAt)).limit(100),
-    db.select({ ...listing, isVerified: mosques.isVerified, address: mosques.address }).from(mosques)
-      .where(and(eq(mosques.status, "pending"), sql`not exists (select 1 from ${claims} where ${claims.mosqueId} = ${mosques.id} and ${claims.status} = 'pending')`)).orderBy(asc(mosques.createdAt)).limit(100),
+    db.select({ ...listing, isVerified: mosques.isVerified, address: mosques.address, googleId: mosques.googleId }).from(mosques)
+      .where(and(eq(mosques.status, "pending"), sql`not exists (select 1 from ${claims} where ${claims.mosqueId} = ${mosques.id} and ${claims.status} = 'pending')`)).orderBy(sql`${mosques.googleId} is not null`, asc(mosques.createdAt)).limit(QUEUE_SHOWN),
     db.select({ suggestion: suggestions, mosque: mosques, claimed: sql<boolean>`exists (select 1 from ${memberships} where ${memberships.mosqueId} = ${mosques.id})` })
-      .from(suggestions).innerJoin(mosques, eq(mosques.id, suggestions.mosqueId)).where(eq(suggestions.status, "pending")).orderBy(asc(suggestions.createdAt)).limit(200),
+      .from(suggestions).innerJoin(mosques, eq(mosques.id, suggestions.mosqueId)).where(eq(suggestions.status, "pending")).orderBy(sql`coalesce(${suggestions.senderHash}, '') = ${GOOGLE}`, asc(suggestions.createdAt)).limit(QUEUE_SHOWN),
     db.select(listing).from(mosques).where(eq(mosques.needsReview, true)).limit(100),
     db.select({ ...listing, via: mosques.verifiedVia, at: mosques.verifiedAt, voucher: { id: voucher.id, nameEn: voucher.nameEn, nameUr: voucher.nameUr, area: voucher.area, isVerified: voucher.isVerified }, person }).from(mosques)
       .leftJoin(memberships, eq(memberships.mosqueId, mosques.id)).leftJoin(users, eq(users.id, memberships.userId)).leftJoin(voucher, eq(voucher.id, mosques.vouchedBy))

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Db } from "./connect";
-import { mosques } from "./schema";
+import { googlePlaces, mosques } from "./schema";
 
 type SeedMosque = {
   slug: string; osm?: string; google?: string; nameEn: string | null; nameUr: string | null; lat: number; lng: number;
@@ -18,7 +18,7 @@ export async function seedMosques(db: Db): Promise<number> {
   // An address already in use, by a mosque someone added here, gets a number instead of losing the listing.
   const free = (slug: string) => { let s = slug; for (let n = 2; taken.has(s); n++) s = `${slug}-${n}`; taken.add(s); return s; };
   const rows = listed.filter((m) => !known.has((m.osm ?? m.google)!)).map((m) => ({
-    slug: free(m.slug), osmId: m.osm, googleId: m.google, nameEn: m.nameEn, nameUr: m.nameUr, latitude: m.lat, longitude: m.lng,
+    slug: free(m.slug), osmId: m.osm, googleId: m.google, unchecked: !!m.google, nameEn: m.nameEn, nameUr: m.nameUr, latitude: m.lat, longitude: m.lng,
     area: m.area, town: m.town, address: m.street, wheelchair: m.wheelchair,
   }));
   let added = 0;
@@ -27,4 +27,15 @@ export async function seedMosques(db: Db): Promise<number> {
     added += inserted.length;
   }
   return added;
+}
+
+/** The places already weighed by hand in December 2026, so the monthly check starts from there. Only fills an empty table. */
+export async function seedGooglePlaces(db: Db): Promise<number> {
+  if ((await db.select({ id: googlePlaces.googleId }).from(googlePlaces).limit(1)).length) return 0;
+  const { places } = JSON.parse(await readFile("data/seed/google-seen.json", "utf8")) as { places: [string, number, number][] };
+  // All or nothing: half a list would send thousands of old places to the moderators.
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < places.length; i += 2000) await tx.insert(googlePlaces).values(places.slice(i, i + 2000).map(([googleId, latitude, longitude]) => ({ googleId, latitude, longitude })));
+  });
+  return places.length;
 }

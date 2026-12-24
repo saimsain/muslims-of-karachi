@@ -31,7 +31,17 @@ A scan of Karachi found about 16,700 places for "masjid", "mosque", "jama masjid
 
 - Only the name, pin and Google's ID for the place are kept. No phone numbers, reviews or photos.
 - School-of-thought and party labels, prayer times and the names of serving imams are taken out of the names. Building sites and places with no name of their own were left out. The same safety rule applies as above, but it can only go by the name.
-- Each page says "From Google Maps, not yet checked" until a caretaker is verified.
+- Each page says "From Google Maps, not yet checked" until a caretaker or a moderator has seen to it.
+
+### The monthly check
+
+Two schedules on Apify (set up by `scripts/google-schedule.mjs`) search Google Maps again on the 6th of each month, one part of Karachi at a time (eight saved tasks). As each part finishes, Apify calls `/api/google-check` with the run's number, and the site reads that run's results from Apify and checks it is ours. The site holds no key. The code is `src/server/google-check.ts` and `src/lib/google-names.ts`.
+
+- **A mosque Google has added:** waits on the moderators' page until somebody puts it on the map. Anything unclear, or within 60 m of a listing, is not offered.
+- **A pin Google has moved by more than 100 m:** becomes a correction for a moderator, unless a caretaker runs the mosque.
+- **Never changed:** jamaat times, names, and anything already on the site. "Closed" on Google is ignored, because it was wrong too often when tested.
+- `google_places` lists every place already looked at, so nothing is offered twice. It started from `data/seed/google-seen.json`.
+- The moderators' page shows when the last check ran and whether a part is missing. Apify keeps results for 7 days, and a call that fails is tried again for about a day.
 
 To take them all off the site at once, and keep them off through later deploys:
 

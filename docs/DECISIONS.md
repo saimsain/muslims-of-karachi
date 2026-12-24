@@ -17,6 +17,7 @@ Choices made while building V1, and why. `docs/product-concept.md` is the origin
 
 - Pre-seeded from OpenStreetMap (ODbL). Every seeded listing is **unclaimed** and says so. The licence requires the visible credit in the footer, map and data page.
 - Google Maps listings were added on 24 December 2026 because OpenStreetMap has under a third of the mosques. They are labelled as not checked, and `google_id` marks them so they can be removed together. See `docs/DATA.md`.
+- Google Maps is checked again every month by Apify calling this site directly. No n8n, no key on the site, and no extra service to keep running. New finds wait for a moderator.
 - Phone numbers in OpenStreetMap are **not** imported: many are private mobiles nobody has confirmed.
 - No sect or school-of-thought label is stored or shown.
 - `area` is the nearest named neighbourhood, `town` is the administrative town the pin falls inside.

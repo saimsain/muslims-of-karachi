@@ -7,7 +7,8 @@ import { Narrow } from "@/components/narrow";
 import { ResetMaker } from "@/components/reset-maker";
 import { getDb } from "@/db";
 import { type Key, nameIn, translator, dictionaries } from "@/i18n";
-import { moderationQueue, season, VERIFIED_SHOWN } from "@/server/mosques";
+import { AREAS, lastCheck } from "@/server/google-check";
+import { moderationQueue, QUEUE_SHOWN, season, VERIFIED_SHOWN } from "@/server/mosques";
 import { requireUser } from "@/server/session";
 
 // Moderator pages are English only in V1.
@@ -29,15 +30,17 @@ export default async function Moderate({ searchParams }: PageProps<"/moderate">)
   if (user.role !== "moderator") notFound();
   const db = await getDb();
   const { find } = await searchParams, search = typeof find === "string" ? find.slice(0, 80) : "";
-  const [q, { ramadan, since }] = await Promise.all([moderationQueue(db, user, search), season(db)]);
+  const [q, { ramadan, since }, google] = await Promise.all([moderationQueue(db, user, search), season(db), lastCheck(db)]);
   return (
     <Narrow title="Moderation"><div lang="en" dir="ltr">
       <Section title="Claims" n={q.openClaims.length} empty="No claims waiting.">{q.openClaims.map(({ claim: c, mosque: m, person: p }) => (
         <li key={c.id} className={card}><Head m={m} />{m.status === "pending" && <p className="rounded-lg bg-ochre-pale p-2">New mosque. Approving also puts it on the map, so check the name and pin.</p>}
           <p>{p.name}, {c.position}. Call <a className="link" href={`tel:${c.contactPhone}`}>{c.contactPhone}</a>. Account: {p.phone ?? p.email}</p><p className="whitespace-pre-line text-soft" dir="auto">{c.evidence}</p>
           <div className={row}><Act kind="main" job={{ do: "claim", id: c.id, yes: true }} confirm={`Make ${p.name} the caretaker of ${nameIn("en", m)}?`}>Approve</Act><Act job={{ do: "claim", id: c.id, yes: false }}>Reject</Act></div></li>))}</Section>
+      <p className="mb-6 text-soft">{google ? <>Google Maps last checked {date(google.at)}: {google.added} new, {google.moved} moved.{google.areas < AREAS && ` Only ${google.areas} of ${AREAS} parts of Karachi came through.`}</> : "The monthly Google Maps check has not run yet."}</p>
+      {[q.newMosques, q.openSuggestions].some((l) => l.length === QUEUE_SHOWN) && <p className="mb-6 text-soft">Long lists show the first {QUEUE_SHOWN}. More appear as you work through them.</p>}
       <Section title="New mosques" n={q.newMosques.length} empty="No new mosques waiting.">{q.newMosques.map((m) => (
-        <li key={m.id} className={card}><Head m={m} />{m.address && <p dir="auto">{m.address}</p>}{m.isVerified && <p className="text-soft">Came through an invite. Its caretaker is already set.</p>}
+        <li key={m.id} className={card}><Head m={m} />{m.address && <p dir="auto">{m.address}</p>}{m.googleId && <p className="text-soft">Found on Google Maps by the monthly check. Look at the name and pin before adding it.</p>}{m.isVerified && <p className="text-soft">Came through an invite. Its caretaker is already set.</p>}
           <div className={row}><Act kind="main" job={{ do: "status", id: m.id, to: "published" }}>Put on the map</Act><Act job={{ do: "status", id: m.id, to: "hidden" }}>Reject</Act></div></li>))}</Section>
       <Section title="Corrections and reports" n={q.openSuggestions.length} empty="Nothing waiting.">{q.openSuggestions.map(({ suggestion: s, mosque: m, claimed }) => (
         <li key={s.id} className={card}><Head m={m} />{claimed && !s.moderatorOnly && <p className="text-sm text-soft">The caretaker can also decide this one.</p>}

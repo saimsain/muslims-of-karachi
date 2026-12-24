@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { connectEmbedded, connectPostgres, type Db } from "../src/db/connect";
 import { users } from "../src/db/schema";
 import { databaseUrl } from "../src/db/settings";
-import { seedMosques } from "../src/db/seed";
+import { seedGooglePlaces, seedMosques } from "../src/db/seed";
 import { issueReset, parseContact } from "../src/server/accounts";
 
 nextEnv.loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
@@ -36,7 +36,7 @@ async function find(db: Db) {
 const { db, close } = await open().catch((err: Error) => { console.error(err.message); process.exit(1); });
 try {
   if (job === "migrate") console.log("Database is up to date.");
-  else if (job === "seed" || job === "setup") console.log(`Added ${await seedMosques(db)} mosques.`);
+  else if (job === "seed" || job === "setup") console.log(`Added ${await seedMosques(db)} mosques and ${await seedGooglePlaces(db)} places already looked at.`);
   else if (job === "moderator") {
     const user = await find(db);
     await db.update(users).set({ role: "moderator" }).where(eq(users.id, user.id));

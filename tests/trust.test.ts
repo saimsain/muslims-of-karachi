@@ -315,7 +315,7 @@ it("seeding again adds nothing, and gives way when an address is taken", async (
   expect(await seedMosques(fresh)).toBe(0);
   const open = await m.listMosques(fresh);
   expect(open).toHaveLength(rows.length - 1);
-  expect(open.filter((x) => x.fromGoogle)).toHaveLength(google.length - 1);
+  expect(open.filter((x) => x.unchecked)).toHaveLength(google.length - 1);
 }, 90_000);
 it("every table is closed to the web access a host may add", async () => {
   const { rows } = await db.execute(sql`select relname, relrowsecurity as shut from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace`) as unknown as { rows: { relname: string; shut: boolean }[] };
