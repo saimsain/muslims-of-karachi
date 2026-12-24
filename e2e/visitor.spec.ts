@@ -166,3 +166,27 @@ test("being signed out halfway keeps what was typed, and the header brings peopl
   await page.getByRole("button", { name: "Send correction" }).click();
   await expect(page.getByText("Your correction was sent")).toBeVisible();
 });
+test("a forgotten password: WhatsApp for a number, then a moderator's link", async ({ browser }) => {
+  const { moderator, register } = await import("./helpers");
+  const page = await visitor(browser, 11), mod = await visitor(browser, 12);
+  await page.goto("/sign-in");
+  await register(page, "Forgetful Person", "0300 1110016");
+  await expect(page).toHaveURL(/my-mosque/);
+  await page.context().clearCookies();
+  await page.goto("/sign-in");
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  await page.getByLabel("Mobile number or email").fill("0300 1110016");
+  await page.getByRole("button", { name: "Continue" }).click();
+  // The number is built into the site, so the test follows whichever one it was built with.
+  const number = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
+  await expect(page.getByText(number ? /Send us a WhatsApp message from .?0300 1110016/ : "A password cannot be reset here yet")).toBeVisible();
+  if (number) await expect(page.getByRole("link", { name: "Ask on WhatsApp" })).toHaveAttribute("href", new RegExp(`^https://wa\\.me/${number}\\?text=`));
+  await moderator(mod);
+  await mod.getByLabel("Their mobile number or email").fill("0300 1110016");
+  await mod.getByRole("button", { name: "Make reset link" }).click();
+  await expect(mod.getByRole("link", { name: "Send it to 0300 1110016" })).toHaveAttribute("href", /^https:\/\/wa\.me\/923001110016\?text=/);
+  await page.goto(await mod.getByLabel("Reset link", { exact: true }).inputValue());
+  await page.getByLabel("Password").fill("another password");
+  await page.getByRole("button", { name: "Save password" }).click();
+  await expect(page).toHaveURL(/my-mosque/);
+});

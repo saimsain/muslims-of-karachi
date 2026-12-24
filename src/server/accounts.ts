@@ -30,7 +30,7 @@ export const cleanUp = async (db: Db) => {
 
 /** People sign in with a mobile number or an email address, typed into one box. */
 export function parseContact(raw: string): { phone: string } | { email: string } {
-  const s = raw.trim();
+  const s = raw.replace(/[\u200e\u200f\u2066-\u2069]/g, "").trim(); // Direction marks come along when a number is copied from Urdu text.
   if (s.includes("@")) {
     const email = z.email().max(200).safeParse(s.toLowerCase());
     if (email.success) return { email: email.data };
@@ -87,19 +87,41 @@ export async function sessionUser(db: Db, token: string): Promise<User | null> {
 }
 export const endSession = (db: Db, token: string) => db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token)));
 
-/** There is no SMS or email sending in V1, so a moderator makes the link and sends it to the person. */
+/**
+ * Somebody who forgot their password. An email account is sent a link, when the site can send email. A mobile number
+ * cannot be, because SMS costs money, so that person writes to a moderator on WhatsApp from the same number.
+ * The answer is the same whether or not the account exists.
+ */
+export async function requestReset(db: Db, contact: string, sender: string, send: ((user: User & { email: string }, token: string) => Promise<void>) | null): Promise<"email" | "whatsapp"> {
+  const c = parseContact(contact);
+  if (!("email" in c) || !send) return "whatsapp";
+  // Whoever meets a limit is sent to WhatsApp instead, so a stranger's tries can never leave the owner without a way in.
+  const room = (key: string, max: number, ms: number) => limit(db, key, max, ms).then(() => true, (err) => { if (err instanceof AppError) return false; throw err; });
+  if (!(await room(`forgot:${sender}`, 30, HOUR)) || !(await room(`forgot:${sender}:${c.email}`, 4, HOUR)) || !(await room(`forgot:${c.email}`, 12, 24 * HOUR))) return "whatsapp";
+  const [user] = await db.select().from(users).where(byContact(c));
+  if (!user) return "email";
+  // Mailboxes allow only so many messages a day, and nobody should be able to use them all up.
+  if (!(await room(`forgot mail:${sender}`, 40, 24 * HOUR)) || !(await room("forgot mail", 300, 24 * HOUR))) return "whatsapp";
+  try { await send({ ...user, email: c.email }, await issueReset(db, user.id, null, 1)); } catch (err) {
+    console.error("The reset email was not sent", err);
+    throw new AppError("err.mail");
+  }
+  return "email";
+}
+/** For people who have only a mobile number: a moderator makes the link and sends it to them. */
 export async function createResetLink(db: Db, moderator: User, contact: string) {
   if (moderator.role !== "moderator") throw new AppError("err.notAllowed");
   const [user] = await db.select().from(users).where(byContact(parseContact(contact)));
   if (!user) throw new AppError("err.noAccount");
-  // A moderator's password is reset from the command line only, so one moderator cannot take over another.
+  // One moderator must not be able to take over another. They use the emailed link or the command line.
   if (user.role === "moderator") throw new AppError("err.notAllowed");
   return issueReset(db, user.id, moderator.id);
 }
-export async function issueReset(db: Db, userId: string, createdBy: string | null) {
+export async function issueReset(db: Db, userId: string, createdBy: string | null, hours = 24) {
   const token = newToken();
-  await db.delete(passwordResets).where(eq(passwordResets.userId, userId));
-  await db.insert(passwordResets).values({ tokenHash: hashToken(token), userId, createdBy, expiresAt: new Date(Date.now() + 24 * HOUR) });
+  // Links already sent keep working: anybody can ask for a new one, and that must not cancel the owner's.
+  await db.delete(passwordResets).where(and(eq(passwordResets.userId, userId), lt(passwordResets.expiresAt, new Date())));
+  await db.insert(passwordResets).values({ tokenHash: hashToken(token), userId, createdBy, expiresAt: new Date(Date.now() + hours * HOUR) });
   return token;
 }
 const openReset = (token: string) =>
@@ -116,6 +138,7 @@ export async function resetPassword(db: Db, token: string, password: string, sen
     if (!used) throw new AppError("err.resetGone");
     await tx.update(users).set({ passwordHash }).where(eq(users.id, used.userId));
     await tx.delete(sessions).where(eq(sessions.userId, used.userId));
+    await tx.delete(passwordResets).where(eq(passwordResets.userId, used.userId));
     return used.userId;
   });
 }

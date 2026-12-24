@@ -4,8 +4,10 @@ import { clearMosqueList } from "./list-cache";
 import { cookies } from "next/headers";
 import { getDb } from "@/db";
 import { LANG_COOKIE, type Key } from "@/i18n";
+import { getT } from "@/i18n/server";
 import * as accounts from "./accounts";
 import { AppError } from "./errors";
+import { mailReady, resetMail, sendMail } from "./mail";
 import * as m from "./mosques";
 import { getSender, getUser, startSession, stopSession } from "./session";
 
@@ -74,6 +76,10 @@ export const signIn = async (contact: string, password: string) => run(async () 
   await startSession(user.id);
 });
 export const signOut = async () => run(stopSession);
+export const requestReset = async (contact: string) => run(async () => {
+  const { lang } = await getT();
+  return accounts.requestReset(await getDb(), str(contact), await getSender(), mailReady() ? (user, token) => sendMail(resetMail(lang, user.email, token)) : null);
+});
 export const resetPassword = async (token: string, password: string) => run(async () => {
   await startSession(await accounts.resetPassword(await getDb(), str(token), str(password), await getSender()));
 });

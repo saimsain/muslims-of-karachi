@@ -43,7 +43,8 @@ Any host that runs Node, plus any Postgres database. Suggested, both free to sta
 | `TRUSTED_IP_HEADER` | behind Cloudflare | `cf-connecting-ip` |
 | `APP_SECRET` | no | Long random text. Without it one is worked out from the database address |
 | `NEXT_PUBLIC_SITE_URL` | yes, at build time | Public address, used in invite links |
-| `NEXT_PUBLIC_WHATSAPP_NUMBER` | no | Shows a link for sending a photo of a mosque's times board |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | no | Shows a link for sending a photo of a mosque's times board, for contact, and for asking for a password reset. Redeploy after setting it |
+| `SMTP_USER`, `SMTP_PASSWORD` | no | The mailbox that sends password reset links. Redeploy after setting them |
 
 The site must sit behind a proxy that sets `X-Forwarded-For` (Vercel, Nginx, Caddy, Traefik and Cloudflare all do). Without one, visitors can pretend to come from many addresses and get past the limits on repeated tries. The server refuses to start when a required setting is missing.
 
@@ -53,4 +54,4 @@ There are more notes for the person deploying it in [.env.example](.env.example)
 
 - **Urdu needs a fluent reader.** The Urdu in `src/i18n/ur.ts` is a draft nobody has checked.
 - **Somebody must watch the moderation page.** Claims, new mosques and corrections wait there.
-- **Passwords are reset by a moderator**, who sends the link by hand. The site does not send SMS or email.
+- **Forgotten passwords:** people with an email account get a link by email once `SMTP_USER` and `SMTP_PASSWORD` are set. Those with only a mobile number write on WhatsApp, and a moderator sends them a link: the site does not send SMS.

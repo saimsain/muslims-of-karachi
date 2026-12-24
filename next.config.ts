@@ -15,6 +15,8 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Only whether email works, never the settings themselves.
+  env: { NEXT_PUBLIC_MAIL: process.env.SMTP_USER && process.env.SMTP_PASSWORD ? "1" : "" },
   turbopack: { root: import.meta.dirname },
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   outputFileTracingIncludes: { "/*": ["./drizzle/**/*", "./data/seed/**/*"] },

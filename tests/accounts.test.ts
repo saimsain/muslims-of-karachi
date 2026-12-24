@@ -1,8 +1,10 @@
 import { eq } from "drizzle-orm";
+import nodemailer from "nodemailer";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "@/db/connect";
 import { rateLimits, sessions, users } from "@/db/schema";
 import * as a from "@/server/accounts";
+import { resetMail } from "@/server/mail";
 import { groupAddress, visitorAddress } from "@/server/address";
 import { addUser, fails, testDb } from "./helpers";
 
@@ -53,6 +55,34 @@ describe("accounts", () => {
     expect(JSON.stringify(await db.select().from(sessions))).not.toContain(t);
     await db.update(sessions).set({ expiresAt: new Date(0) }).where(eq(sessions.userId, u.id));
     expect(await a.sessionUser(db, t)).toBeNull();
+  });
+  it("somebody with an email resets their own password; a mobile number goes to WhatsApp", async () => {
+    const sent: string[] = [], send = async (_: unknown, token: string) => { sent.push(token); };
+    const u = await a.register(db, person("forgetful@example.com"), "r"), old = await a.createSession(db, u.id);
+    await a.register(db, person("03005550030"), "r");
+    expect(await a.requestReset(db, "0300 5550030", "f", send)).toBe("whatsapp");
+    expect(await a.requestReset(db, "forgetful@example.com", "f", null)).toBe("whatsapp");
+    expect(await a.requestReset(db, "nobody@example.com", "f", send)).toBe("email");
+    expect(sent).toHaveLength(0);
+    for (let i = 0; i < 2; i++) expect(await a.requestReset(db, "Forgetful@Example.com", "f", send)).toBe("email");
+    // An earlier link survives somebody asking again, and using one closes them all.
+    expect(await a.resetPassword(db, sent[0]!, "a new password", "f")).toBe(u.id);
+    await fails(a.resetPassword(db, sent[1]!, "a third password", "f"), "err.resetGone");
+    expect(await a.sessionUser(db, old)).toBeNull();
+    await fails(a.requestReset(db, "forgetful@example.com", "f", () => Promise.reject(new Error("mailbox down"))), "err.mail");
+    await a.requestReset(db, "forgetful@example.com", "f", send);
+    // A stranger who uses up their tries does not stop the owner, and nobody is left without a way in.
+    expect(await a.requestReset(db, "forgetful@example.com", "f", send)).toBe("whatsapp");
+    expect(await a.requestReset(db, "\u2066forgetful@example.com\u2069", "owner", send)).toBe("email");
+    expect(sent).toHaveLength(4);
+    await fails(a.requestReset(db, "not a contact", "f", send), "err.contact");
+  });
+  it("the reset email carries our own address and reaches a mail server whole", async () => {
+    const mail = resetMail("ur", "a@example.com", "tok123");
+    expect(mail.text).toContain("http://localhost:3000/reset/tok123");
+    expect(resetMail("en", "a@example.com", "tok123").text).toMatch(/^Assalamu alaikum,\n\n/);
+    const { message } = await nodemailer.createTransport({ jsonTransport: true }).sendMail({ ...mail, from: { name: "Muslims of Karachi", address: "site@example.com" } });
+    expect(JSON.parse(message as unknown as string)).toMatchObject({ to: [{ address: "a@example.com" }], subject: mail.subject, text: mail.text });
   });
   it("reset links work once, sign other devices out, and cannot target moderators", async () => {
     const u = await a.register(db, person("03005550020"), "r"), mod = await addUser(db, "moderator"), old = await a.createSession(db, u.id);

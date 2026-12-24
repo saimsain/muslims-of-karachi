@@ -6,8 +6,8 @@ import type { Key } from "@/i18n";
 import { useLang } from "@/i18n/client";
 import { distanceText } from "@/i18n/format";
 import { metresBetween, type Point } from "@/lib/listing";
-import { WHATSAPP, waLink } from "@/lib/site";
-import { acceptInvite, claimMosque, register, reportMosque, resetPassword, type Result, signIn, submitMosque } from "@/server/actions";
+import { MAIL, WHATSAPP, waLink } from "@/lib/site";
+import { acceptInvite, claimMosque, register, reportMosque, requestReset, resetPassword, type Result, signIn, submitMosque } from "@/server/actions";
 import { attempt } from "./attempt";
 import { Field, Problem, Submit, Trap } from "./form-bits";
 import { PinPicker } from "./pin-picker";
@@ -33,14 +33,35 @@ export function AuthForm({ next, startWith = "signIn" }: { next: string; startWi
     <form onSubmit={send} className="card space-y-5 p-6">
       <Heading className="text-2xl">{t(isNew ? "auth.register" : "auth.signIn")}</Heading>
       {isNew && <Field label={t("form.yourName")}>{(a) => <input {...a} className="field" dir="auto" autoComplete="name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}</Field>}
-      <Field label={t("form.contact")}>{(a) => <input {...a} className="field" dir="ltr" autoComplete="username" required value={f.contact} onChange={(e) => setF({ ...f, contact: e.target.value })} />}</Field>
+      <Field label={t("form.contact")} help={isNew && MAIL ? t("auth.emailBest") : undefined}>{(a) => <input {...a} className="field" dir="ltr" autoComplete="username" required value={f.contact} onChange={(e) => setF({ ...f, contact: e.target.value })} />}</Field>
       <Field label={t("form.password")} help={isNew ? t("form.passwordHelp") : undefined}>{(a) => <input {...a} type="password" className="field" dir="ltr" autoComplete={isNew ? "new-password" : "current-password"} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />}</Field>
       <Problem err={err} />
       <Submit busy={busy}>{t(isNew ? "auth.register" : "auth.signIn")}</Submit>
       <div className="space-y-1 border-t border-line pt-4 text-sm">
         <button type="button" className="link min-h-11 text-base" onClick={() => { setMode(isNew ? "signIn" : "register"); setErr(null); }}>{t(isNew ? "auth.toSignIn" : "auth.toRegister")}</button>
-        <p className="text-soft">{isNew ? t("auth.why") : t("auth.forgot")}{!isNew && WHATSAPP && <> <a className="link" target="_blank" rel="noreferrer" href={waLink(t("auth.askResetText"), WHATSAPP)}>{t("auth.askReset")}</a></>}</p>
+        <p className="text-soft">{isNew ? t("auth.why") : <Link className="link inline-flex min-h-11 items-center text-base" href="/forgot">{t("auth.forgot")}</Link>}</p>
       </div>
+    </form>
+  );
+}
+export function ForgotForm() {
+  const { t } = useLang();
+  const [contact, setContact] = useState("");
+  const [via, setVia] = useState<"email" | "whatsapp" | null>(null);
+  const { err, busy, send } = useSend(() => requestReset(contact), setVia);
+  // Kept in its own direction, or Urdu text around it would swap the parts of a number.
+  const typed = `\u2066${contact.trim()}\u2069`;
+  const ask = WHATSAPP && <a className={via === "whatsapp" ? "btn btn-main" : "link"} target="_blank" rel="noreferrer" href={waLink(t("auth.askResetText", { contact: typed }), WHATSAPP)}>{t("auth.askReset")}</a>;
+  if (via) return (
+    <div role="status" className="card space-y-4 p-6"><h1 className="text-2xl">{t(via === "email" ? "auth.sentTitle" : "auth.forgotTitle")}</h1>
+      <p dir="auto">{t(via === "email" ? "auth.sent" : !WHATSAPP ? "auth.byNobody" : contact.includes("@") ? "auth.byWhatsappEmail" : "auth.byWhatsapp", { contact: typed })}</p>{ask}
+      <button type="button" className="link block min-h-11" onClick={() => setVia(null)}>{t("auth.tryOther")}</button></div>
+  );
+  return (
+    <form onSubmit={send} className="card space-y-5 p-6"><h1 className="text-2xl">{t("auth.forgotTitle")}</h1><p>{t("auth.forgotIntro")}</p>
+      <Field label={t("form.contact")}>{(a) => <input {...a} className="field" dir="ltr" autoComplete="username" required value={contact} onChange={(e) => setContact(e.target.value)} />}</Field>
+      <Problem err={err} />{err === "err.mail" && ask && <p>{ask}</p>}<Submit busy={busy}>{t("auth.forgotSend")}</Submit>
+      <p><Link className="link inline-flex min-h-11 items-center" href="/sign-in">{t("auth.backToSignIn")}</Link></p>
     </form>
   );
 }

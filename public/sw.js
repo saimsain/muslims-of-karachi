@@ -1,7 +1,7 @@
 // Keeps the directory usable on a weak or lost connection. Pages for signed-in people are never stored.
 const FILES = "files-v2", PAGES = "pages-v2", LIST = "list-v2"; // Apart, so clearing one leaves the others.
 const MAX = { [FILES]: 200, [PAGES]: 60, [LIST]: 1 };
-const PRIVATE = /^\/(my-mosque|moderate|invite|reset|sign-in|add)(\/|$)|\/(claim|correct|report)$/;
+const PRIVATE = /^\/(my-mosque|moderate|invite|reset|forgot|sign-in|add)(\/|$)|\/(claim|correct|report)$/;
 const keepOffline = () => caches.open(PAGES).then((c) => c.add("/offline"));
 self.addEventListener("install", (e) => e.waitUntil(keepOffline().then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => !(k in MAX)).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

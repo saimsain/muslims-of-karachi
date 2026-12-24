@@ -11,7 +11,7 @@ const EN: [string, string, string[]][] = [
     "The times each prayer begins are worked out from the sun for Karachi, using the University of Karachi method. They are not jamaat times."]],
   ["sect", "Every mosque is listed the same way", ["The directory does not record or show any school of thought."]],
   ["privacy", "Privacy", ["You can search without an account. If you use “Near me”, your location stays on your phone and is not sent to us. Map pictures come from OpenFreeMap, which sees which part of the map you look at.",
-    "To stop abuse we keep a scrambled code made from your internet address when you make an account, sign in, report a mistake or confirm times. We do not store the address itself.",
+    "To stop abuse we keep a scrambled code made from your internet address when you make an account, sign in, ask for a new password, report a mistake or confirm times. We do not store the address itself.",
     "If you make an account we keep your name, your mobile number or email, and a record of the corrections and mosques you send. Only moderators can see your name, your contact and who sent what; the site never shows them. A correction itself appears once it is approved, and the mosque's caretaker may see it with your note, but not your name. There are no adverts and no tracking."]],
 ];
 const UR: [string, string, string[]][] = [
@@ -21,7 +21,7 @@ const UR: [string, string, string[]][] = [
     "نماز شروع ہونے کے اوقات کراچی کے لیے سورج کے حساب سے، جامعہ کراچی کے طریقے پر نکالے گئے ہیں۔ یہ جماعت کے اوقات نہیں۔"]],
   ["sect", "ہر مسجد ایک ہی طرح درج ہے", ["یہاں کسی مسلک کا اندراج یا ذکر نہیں کیا جاتا۔"]],
   ["privacy", "رازداری", ["تلاش کے لیے اکاؤنٹ نہیں چاہیے۔ ”میرے قریب“ استعمال کرنے پر آپ کی جگہ آپ کے فون میں ہی رہتی ہے، ہمیں نہیں بھیجی جاتی۔ نقشے کی تصویریں OpenFreeMap سے آتی ہیں، جو دیکھ سکتا ہے کہ آپ نقشے کا کون سا حصہ دیکھ رہے ہیں۔",
-    "غلط استعمال روکنے کے لیے ہم اکاؤنٹ بنانے، سائن اِن، شکایت یا تصدیق کے وقت آپ کے انٹرنیٹ پتے سے بنا ایک خفیہ کوڈ رکھتے ہیں، خود پتہ نہیں رکھتے۔",
+    "غلط استعمال روکنے کے لیے ہم اکاؤنٹ بنانے، سائن اِن، نیا پاس ورڈ مانگنے، شکایت یا تصدیق کے وقت آپ کے انٹرنیٹ پتے سے بنا ایک خفیہ کوڈ رکھتے ہیں، خود پتہ نہیں رکھتے۔",
     "اگر آپ اکاؤنٹ بنائیں تو ہم آپ کا نام، موبائل نمبر یا ای میل، اور آپ کی بھیجی ہوئی درستیوں اور مساجد کا ریکارڈ رکھتے ہیں۔ آپ کا نام، رابطہ اور یہ کہ کس نے کیا بھیجا، صرف نگران دیکھ سکتے ہیں؛ سائٹ پر یہ کبھی نہیں دکھائے جاتے۔ درستی منظور ہونے پر سائٹ پر آ جاتی ہے، اور مسجد کے منتظم اسے آپ کے نوٹ کے ساتھ دیکھ سکتے ہیں، مگر آپ کا نام نہیں۔ یہاں نہ اشتہار ہیں نہ ٹریکنگ۔"]],
 ];
 export default async function About() {

@@ -51,6 +51,8 @@ The weak point of invites is one bad caretaker vouching for others. Points 3 and
 
 Counted per account where one is needed, otherwise per address and kept high, because Pakistani mobile networks put many phones behind one address. Signing in is limited per person and address together, so a stranger who knows a caretaker's number cannot lock them out. Making an account does reveal whether a number is already registered; that is accepted, because the alternative needs SMS.
 
+A forgotten password: an account with an email gets a one-hour link by email. One with only a mobile number writes on WhatsApp and a moderator sends the link, because SMS costs money. Whoever meets a limit is sent to WhatsApp too.
+
 ## Left for later
 
-Events calendar, questions and answers, statistics for mosques, several caretakers per mosque, donations, native apps, automatic SMS or email.
+Events calendar, questions and answers, statistics for mosques, several caretakers per mosque, donations, native apps, automatic SMS.
