@@ -69,6 +69,15 @@ test("a visitor's times are checked, applied and confirmed", async ({ browser })
   await page.goto("/?has=times&q=halari memon");
   await expect(page.locator("main li")).toHaveCount(1);
 });
+test("a listing from Google Maps says nobody has checked it", async ({ page }) => {
+  await page.goto("/?q=al quran academy yunus");
+  await page.locator("main li a").first().click();
+  await expect(page.getByText("From Google Maps, not yet checked.")).toBeVisible();
+  await page.goto("/?q=halari memon jama");
+  await page.locator("main li a").first().click();
+  await expect(page.getByRole("heading", { name: "Jamaat times" })).toBeVisible();
+  await expect(page.getByText("From Google Maps, not yet checked.")).toHaveCount(0);
+});
 test("private pages and hidden data stay private", async ({ page, request }) => {
   await page.goto("/moderate");
   await expect(page).toHaveURL(/sign-in\?next=%2Fmoderate/);
@@ -76,7 +85,7 @@ test("private pages and hidden data stay private", async ({ page, request }) => 
   expect((await request.get("/m/not-a-mosque")).status()).toBe(404);
   const list = await (await request.get("/api/mosques")).json();
   expect(list.length).toBeGreaterThan(2500);
-  const allowed = ["id", "slug", "en", "ur", "lat", "lng", "area", "town", "times", "jumuah", "women", "parking", "wheelchair", "verified", "asOf", "before"];
+  const allowed = ["slug", "en", "ur", "lat", "lng", "area", "town", "times", "jumuah", "women", "parking", "wheelchair", "verified", "asOf", "before"];
   expect([...new Set(list.flatMap((x: object) => Object.keys(x)))].filter((k) => !allowed.includes(k as string))).toEqual([]);
 });
 

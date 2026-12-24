@@ -79,8 +79,13 @@ export const resetPassword = async (token: string, password: string) => run(asyn
 // ---------- caretakers ----------
 export const claimMosque = async (mosqueId: string, form: ClaimForm) => run(async () => m.claimMosque(await getDb(), await me(), id(mosqueId), claimForm(form)));
 export const editMosque = async (mosqueId: string, changes: unknown) => run(async () => m.editOwnMosque(await getDb(), await me(), id(mosqueId), changes));
-export const createInvite = async (mosqueId: string, target: { mosqueId: string } | { newName: string }) => run(async () =>
-  m.createInvite(await getDb(), await me(), id(mosqueId), "mosqueId" in target ? { mosqueId: id(target.mosqueId) } : { newName: str(target.newName) }));
+export const createInvite = async (mosqueId: string, target: { slug: string } | { newName: string }) => run(async () => {
+  const db = await getDb(), user = await me();
+  if (!("slug" in target)) return m.createInvite(db, user, id(mosqueId), { newName: str(target.newName) });
+  const other = await m.mosqueBySlug(db, str(target.slug, 200));
+  if (!other) throw new AppError("err.notFound");
+  return m.createInvite(db, user, id(mosqueId), { mosqueId: other.id });
+});
 export const cancelInvite = async (mosqueId: string, inviteId: string) => run(async () => m.cancelInvite(await getDb(), await me(), id(mosqueId), id(inviteId)));
 export const acceptInvite = async (token: string, fields: unknown) => run(async () => m.acceptInvite(await getDb(), await me(), str(token), fields));
 export const decideSuggestion = async (suggestionId: string, approve: boolean) => run(async () => m.decideSuggestion(await getDb(), await me(), id(suggestionId), approve === true));

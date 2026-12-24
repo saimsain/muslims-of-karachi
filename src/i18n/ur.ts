@@ -48,6 +48,7 @@ export const ur: Record<keyof typeof en, string> = {
   "m.yes": "ہاں", "m.no": "نہیں", "m.unknown": "معلوم نہیں",
   "m.claimTitle": "کیا آپ اس مسجد کے منتظم ہیں؟", "m.claimBody": "یہ صفحہ سنبھالیں، جماعت کے اوقات خود درج کریں اور جاننے والی دوسری مساجد کو دعوت دیں۔", "m.claim": "اس مسجد کی ذمہ داری لیں",
   "m.report": "مسئلہ بتائیں", "m.nearby": "قریبی مساجد", "m.osm": "مقام OpenStreetMap سے",
+  "m.google": "Google Maps سے لی گئی، ابھی جانچی نہیں گئی۔", "m.googleHelp": "نام یا جگہ غلط ہو تو ہمیں بتائیں۔",
 
   "suggest.title": "معلومات درست کریں یا شامل کریں", "suggest.intro": "صرف وہی بدلیں جو آپ کو معلوم ہے۔ ظاہر ہونے سے پہلے {who} اسے دیکھیں گے۔",
   "suggest.whoAdmin": "مسجد کے منتظم", "suggest.whoMod": "نگران",
@@ -96,7 +97,7 @@ export const ur: Record<keyof typeof en, string> = {
   "dash.suggestions": "آنے والوں کی درستیاں", "dash.noSuggestions": "کچھ باقی نہیں۔", "dash.apply": "لاگو کریں", "dash.dismiss": "رد کریں", "dash.now": "موجودہ", "dash.suggested": "تجویز",
 
   "town.title": "{town}، کراچی کی مساجد", "town.all": "ٹاؤن کے حساب سے دیکھیں",
-  "footer.data": "مساجد کے مقامات © OpenStreetMap کے معاونین", "footer.privacy": "رازداری",
+  "footer.data": "مساجد کے مقامات © OpenStreetMap کے معاونین", "footer.google": "کچھ مقامات Google Maps سے", "footer.privacy": "رازداری",
   "offline.title": "آپ آف لائن ہیں", "offline.body": "جو مساجد پہلے لوڈ ہو چکی ہیں وہ مرکزی صفحے پر موجود ہیں۔",
   "notFound.title": "یہ صفحہ موجود نہیں", "notFound.body": "ہو سکتا ہے مسجد ہٹا دی گئی ہو یا لنک غلط ہو۔",
 

@@ -5,7 +5,7 @@ import { claims, history, invites, memberships, mosques, sessions, suggestions, 
 import { createSession, sessionUser } from "@/server/accounts";
 import * as m from "@/server/mosques";
 import { seedMosques } from "@/db/seed";
-import { stable } from "@/lib/mosque-fields";
+import { changesSchema, mentionsSect, stable } from "@/lib/mosque-fields";
 import { timesAge } from "@/lib/times";
 import { addMosque, addUser, CLAIM, fails, load, testDb } from "./helpers";
 
@@ -305,7 +305,18 @@ it("seeding again adds nothing, and gives way when an address is taken", async (
   expect(added).toBeGreaterThan(2500);
   expect((await fresh.select().from(mosques).where(eq(mosques.osmId, first!.osm)))[0]!.slug).toBe(`${first!.slug}-2`);
   expect(await seedMosques(fresh)).toBe(0);
-});
+  expect([mentionsSect("مسجد حسنین"), mentionsSect("سنی مسجد"), mentionsSect("جامع مسجد دیوبندی"), mentionsSect("جماعت احمدیہ"), mentionsSect("قادیانیوں")]).toEqual([false, true, true, true, true]);
+  // Google's listings are marked, name no school of thought, and stay off once a moderator hides them.
+  const google = (await import("../data/seed/google.json")).default.mosques, rows = await fresh.select().from(mosques);
+  expect(rows.filter((x) => x.googleId)).toHaveLength(google.length);
+  expect(google.filter((x) => mentionsSect(x.nameEn) || mentionsSect(x.nameUr))).toEqual([]);
+  expect(google.filter((x) => !changesSchema.safeParse({ nameEn: x.nameEn, nameUr: x.nameUr, latitude: x.lat, longitude: x.lng }).success)).toEqual([]);
+  await fresh.update(mosques).set({ status: "hidden" }).where(eq(mosques.googleId, google[0]!.google));
+  expect(await seedMosques(fresh)).toBe(0);
+  const open = await m.listMosques(fresh);
+  expect(open).toHaveLength(rows.length - 1);
+  expect(open.filter((x) => x.fromGoogle)).toHaveLength(google.length - 1);
+}, 90_000);
 it("every table is closed to the web access a host may add", async () => {
   const { rows } = await db.execute(sql`select relname, relrowsecurity as shut from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace`) as unknown as { rows: { relname: string; shut: boolean }[] };
   expect(rows.length).toBeGreaterThan(9);
@@ -313,6 +324,6 @@ it("every table is closed to the web access a host may add", async () => {
 });
 it("public data never says who runs a mosque or who vouched for it", async () => {
   const keys = Object.keys((await m.listMosques(db))[0]!);
-  for (const k of ["vouchedBy", "verifiedVia", "needsReview", "status", "osmId"]) expect(keys).not.toContain(k);
+  for (const k of ["vouchedBy", "verifiedVia", "needsReview", "status", "osmId", "googleId"]) expect(keys).not.toContain(k);
   expect(await db.select().from(mosques).limit(1)).toHaveLength(1);
 });

@@ -18,7 +18,7 @@ const toData = (items: Listing[], nameOf: Props["nameOf"]) => ({
   type: "FeatureCollection" as const,
   features: items.map((l) => ({
     type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [l.lng, l.lat] },
-    properties: { id: l.id, name: nameOf(l), known: !!l.times },
+    properties: { id: l.slug, name: nameOf(l), known: !!l.times },
   })),
 });
 
@@ -43,7 +43,7 @@ export function MosqueMap(props: Props) {
     if (!m || !ready.current) return;
     (m.getSource("mosques") as GeoJSONSource).setData(toData(p.items, p.nameOf));
     m.setFilter("chosen", ["==", ["get", "id"], p.selected ?? ""]);
-    (m.getSource("chosen") as GeoJSONSource).setData(toData(p.items.filter((l) => l.id === p.selected), p.nameOf));
+    (m.getSource("chosen") as GeoJSONSource).setData(toData(p.items.filter((l) => l.slug === p.selected), p.nameOf));
   };
 
   useEffect(() => {

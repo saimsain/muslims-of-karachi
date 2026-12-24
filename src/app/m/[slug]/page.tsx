@@ -55,6 +55,7 @@ export default async function MosquePage({ params }: PageProps<"/m/[slug]">) {
           <h1 className="text-3xl sm:text-4xl"><MosqueName m={m} lang={lang} /></h1>
           <OtherName m={m} lang={lang} className="mt-1 text-xl text-soft" />
           <p className="mt-2 text-lg text-soft">{[m.area, m.town !== m.area && m.town].filter(Boolean).join(", ")}</p>
+          {m.fromGoogle && !m.isVerified && <p className="mt-3 rounded-lg bg-ochre-pale p-3"><b>{t("m.google")}</b> {t("m.googleHelp")} <Link className="link" href={`/m/${m.slug}/report`}>{t("m.report")}</Link></p>}
           {known && <p className="mt-2 text-lg"><NextJamaat times={m.times} holdsJumuah={m.holdsJumuah} initialNow={iso} /></p>}
           <div className="mt-5 flex flex-wrap gap-2">
             <a className="btn btn-main" href={directionsUrl(here)} target="_blank" rel="noreferrer"><Navigation aria-hidden className="size-5" />{t("m.directions")}</a>

@@ -106,7 +106,7 @@ function IdentityFields({ value, onChange }: { value: Identity; onChange: (v: Id
       <Field label={t("form.nameEn")}>{(a) => <input {...a} className="field" dir="ltr" maxLength={100} value={value.nameEn} onChange={(e) => onChange({ ...value, nameEn: e.target.value })} />}</Field>
       <Field label={t("form.nameUr")}>{(a) => <input {...a} className="field" dir="rtl" lang="ur" maxLength={100} value={value.nameUr} onChange={(e) => onChange({ ...value, nameUr: e.target.value })} />}</Field>
       <div><p className="mb-1 font-semibold">{t("form.pin")}</p><PinPicker value={value.pin} onChange={(pin) => onChange({ ...value, pin })} />
-        {near.length > 0 && <div role="status" className="mt-3 rounded-lg bg-ochre-pale p-3"><p className="font-semibold">{t("add.nearbyWarn")}</p><ul>{near.map(({ l, d }) => <li key={l.id}><Link className="link" target="_blank" href={`/m/${l.slug}`}>{lang === "ur" ? l.ur ?? l.en : l.en ?? l.ur}</Link> · {distanceText(t, d)}</li>)}</ul></div>}</div>
+        {near.length > 0 && <div role="status" className="mt-3 rounded-lg bg-ochre-pale p-3"><p className="font-semibold">{t("add.nearbyWarn")}</p><ul>{near.map(({ l, d }) => <li key={l.slug}><Link className="link" target="_blank" href={`/m/${l.slug}`}>{lang === "ur" ? l.ur ?? l.en : l.en ?? l.ur}</Link> · {distanceText(t, d)}</li>)}</ul></div>}</div>
       <Field label={t("form.address")}>{(a) => <input {...a} className="field" dir="auto" maxLength={200} value={value.address} onChange={(e) => onChange({ ...value, address: e.target.value })} />}</Field>
     </>
   );

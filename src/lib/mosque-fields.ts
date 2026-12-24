@@ -42,7 +42,7 @@ const phone = z.string().max(30).transform((s, ctx) => {
 }).nullable();
 
 // School-of-thought labels are left out of the directory on purpose. See docs/DECISIONS.md.
-const SECT = /\b(sunni|shia|shi'?ite?|deobandi?|bar[ei]lvi|bar[ei]lwi|ahl[ei]?[- ]?[ei]?[- ]?had(ee|i)[st]h?|wahh?abi|salafi|ahmad[iy]+a?|qadian\w*|ismaili|bohra)\b|سنی|شیعہ|دیوبند|بریلوی|اہل ?حدیث|وہابی|قادیان|احمدی/i;
+const SECT = /\b(sunni|shia|shi'?ite?|deobandi?|bar[ei]lvi|bar[ei]lwi|ahl[ei]?[- ]?[ei]?[- ]?had(ee|i)[st]h?|wahh?abi|salafi|ahmad[iy]+a?|qadian\w*|ismaili|bohra)\b|(?<!\p{L})((سنی|شیعہ|دیوبند|دیوبندی|بریلوی|اہل ?حدیث|وہابی|احمدی)(وں)?|قادیان\p{L}*|احمدیہ)(?!\p{L})/iu;
 export const mentionsSect = (s: string | null | undefined) => !!s && SECT.test(s);
 const freeText = (max: number) => text(max).refine((s) => !mentionsSect(s), { message: "sect" });
 

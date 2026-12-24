@@ -45,6 +45,7 @@ export const en = {
   "m.yes": "Yes", "m.no": "No", "m.unknown": "Not known",
   "m.claimTitle": "Do you look after this mosque?", "m.claimBody": "Take on this page to set the jamaat times yourself and invite other mosques you know.", "m.claim": "Claim this mosque",
   "m.report": "Report a problem", "m.nearby": "Nearby mosques", "m.osm": "Location from OpenStreetMap",
+  "m.google": "From Google Maps, not yet checked.", "m.googleHelp": "If the name or place is wrong, please tell us.",
 
   "suggest.title": "Correct or add details", "suggest.intro": "Change only what you know. {who} checks it before it appears.",
   "suggest.whoAdmin": "The mosque's caretaker", "suggest.whoMod": "A moderator",
@@ -93,7 +94,7 @@ export const en = {
   "dash.suggestions": "Corrections from visitors", "dash.noSuggestions": "Nothing waiting.", "dash.apply": "Apply", "dash.dismiss": "Dismiss", "dash.now": "Now", "dash.suggested": "Suggested",
 
   "town.title": "Mosques in {town}, Karachi", "town.all": "Browse by town",
-  "footer.data": "Mosque locations © OpenStreetMap contributors", "footer.privacy": "Privacy",
+  "footer.data": "Mosque locations © OpenStreetMap contributors", "footer.google": "Some locations from Google Maps", "footer.privacy": "Privacy",
   "offline.title": "You are offline", "offline.body": "Mosques you have already loaded are still on the home page.",
   "notFound.title": "That page is not here", "notFound.body": "The mosque may have been removed, or the link may be wrong.",
 

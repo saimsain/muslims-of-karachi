@@ -14,7 +14,7 @@ test("list and map swap, a pin opens a card, and nothing scrolls sideways", asyn
     await expect(page.getByRole("status").filter({ hasText: "in this part of the map" })).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 25_000 });
   await page.getByRole("button", { name: "Show them all" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /^2,\d{3} mosques/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^8,\d{3} mosques/ })).toBeVisible();
   for (const path of ["/", "/m/halari-memon-jama-masjid-halari-memon-society", "/m/halari-memon-jama-masjid-halari-memon-society/correct", "/add", "/sign-in", "/towns", "/about"]) {
     await page.goto(path);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

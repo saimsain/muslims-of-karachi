@@ -56,6 +56,8 @@ export const mosques = pgTable("mosques", {
   latitude: doublePrecision("latitude").notNull(),
   longitude: doublePrecision("longitude").notNull(),
   osmId: text("osm_id").unique(),
+  /** Set on a listing that came from Google Maps, so they can all be found, or taken off, together. */
+  googleId: text("google_id").unique(),
   status: mosqueStatus("status").notNull().default("published"),
 
   isVerified: boolean("is_verified").notNull().default(false),

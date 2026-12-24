@@ -2,7 +2,9 @@
 
 `data/seed/mosques.json` is made from OpenStreetMap (data © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/)). The map data was current to 24 December 2026. The licence requires the visible credit on the site, and that the listing data itself stays available under the same licence.
 
-Refresh it with `npm run data:fetch`, then `npm run data:build`. Read the list of changes before committing it.
+`data/seed/google.json` came from Google Maps on 24 December 2026, by the owner's decision and against Google's terms. It is **not** open data and not covered by the ODbL offer above: keep this repository private while it holds that file. See the last section.
+
+Refresh the OpenStreetMap list with `npm run data:fetch`, then `npm run data:build`. Read the list of changes before committing it.
 
 ## What the build does
 
@@ -22,3 +24,19 @@ Refresh it with `npm run data:fetch`, then `npm run data:build`. Read the list o
 - OpenStreetMap has almost no jamaat times, so every mosque starts without them. Nothing is guessed.
 
 Anyone can edit OpenStreetMap, so some names are misspelt and some pins are wrong. Corrections made on this site stay on this site. A listing a moderator hides stays hidden when the data is loaded again.
+
+## Listings from Google Maps
+
+A scan of Karachi found about 16,700 places for "masjid", "mosque", "jama masjid" and "مسجد". Kept: open places Google calls a mosque, with a name of their own and a pin of their own, that are not already listed. Set aside: unclear names, pins shared by many places, and anything close to an existing listing under another name.
+
+- Only the name, pin and Google's ID for the place are kept. No phone numbers, reviews or photos.
+- School-of-thought and party labels, prayer times and the names of serving imams are taken out of the names. Building sites and places with no name of their own were left out. The same safety rule applies as above, but it can only go by the name.
+- Each page says "From Google Maps, not yet checked" until a caretaker is verified.
+
+To take them all off the site at once, and keep them off through later deploys:
+
+```sql
+update mosques set status = 'hidden' where google_id is not null and not is_verified;
+```
+
+To delete them for good, first empty the list in `data/seed/google.json` and deploy, then delete the rows where `google_id is not null and not is_verified`. That also deletes their jamaat times, corrections and history.

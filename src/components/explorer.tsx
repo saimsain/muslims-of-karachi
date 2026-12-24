@@ -6,7 +6,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { useLang } from "@/i18n/client";
 import { distanceText, prayerName, timeText } from "@/i18n/format";
 import type { Key } from "@/i18n";
-import { FILTERS, type Filter, haystack, type Listing, matches, mayHaveChanged, metresBetween, type Point } from "@/lib/listing";
+import { FILTERS, type Filter, haystack, type Listing, matcher, mayHaveChanged, metresBetween, type Point } from "@/lib/listing";
 import { cityNow, dayStarts, KARACHI } from "@/lib/times";
 import type { Bounds, Camera } from "./mosque-map";
 import { NextLine } from "./next-line";
@@ -88,9 +88,12 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
     window.history.replaceState(window.history.state, "", p.size ? `/?${p}` : "/");
   }, [ready, query, town, filters, lang]); // Next puts its own address back when the language changes.
 
-  const hay = useMemo(() => new Map((all ?? []).map((l) => [l.id, haystack(l)])), [all]);
+  const hay = useMemo(() => new Map((all ?? []).map((l) => [l.slug, haystack(l)])), [all]);
   const nameOf = useCallback((l: Listing) => (lang === "ur" ? l.ur ?? l.en : l.en ?? l.ur) ?? "", [lang]);
-  const found = useMemo(() => (all ?? []).filter((l) => (!town || l.town === town) && filters.every((f) => (f === "times" ? !!l.times : l[f] === true)) && matches(hay.get(l.id)!, query)), [all, town, filters, hay, query]);
+  const found = useMemo(() => {
+    const hit = matcher(query);
+    return (all ?? []).filter((l) => (!town || l.town === town) && filters.every((f) => (f === "times" ? !!l.times : l[f] === true)) && hit(hay.get(l.slug)!));
+  }, [all, town, filters, hay, query]);
   const listed = useMemo(() => {
     const seen = bounds ? found.filter((l) => l.lng >= bounds.w && l.lng <= bounds.e && l.lat >= bounds.s && l.lat <= bounds.n) : found;
     const from = me ?? (bounds ? { lat: (bounds.s + bounds.n) / 2, lng: (bounds.w + bounds.e) / 2 } : null);
@@ -124,10 +127,10 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
   const city = cityNow(now);
   const starts = dayStarts(now);
   const prayer = prayerName(t, city.slot);
-  const chosen = selected ? found.find((l) => l.id === selected) : undefined;
+  const chosen = selected ? found.find((l) => l.slug === selected) : undefined;
   // A chosen mosque is always on the list, even when it falls outside the first page.
   const visible = listed.slice(0, shown);
-  if (chosen && !visible.some((x) => x.l.id === chosen.id)) visible.unshift({ l: chosen, d: metresBetween(me ?? KARACHI, chosen) });
+  if (chosen && !visible.some((x) => x.l.slug === chosen.slug)) visible.unshift({ l: chosen, d: metresBetween(me ?? KARACHI, chosen) });
   const showMap = (wide || view === "map") && !mapFailed;
   const filtered = !!(q || town || filters.length);
   // On a phone the map and the list take turns, so the list has to say when the map is still limiting it.
@@ -190,7 +193,7 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
                 {visible.map(({ l, d }) => {
                   const useUr = lang === "ur" ? !!l.ur : !l.en;
                   return (
-                    <li key={l.id} data-id={l.id} className={`flex items-center gap-2 ${selected === l.id ? "bg-ochre-pale" : "bg-paper hover:bg-[#f8fbfc]"}`}>
+                    <li key={l.slug} data-id={l.slug} className={`flex items-center gap-2 ${selected === l.slug ? "bg-ochre-pale" : "bg-paper hover:bg-[#f8fbfc]"}`}>
                       <Link href={`/m/${l.slug}`} prefetch={false} className="min-w-0 grow px-4 py-3">
                         <span className="flex items-baseline justify-between gap-3">
                           <span className="text-[1.08rem] font-semibold" lang={useUr ? "ur" : "en"} dir="auto">{useUr ? l.ur : l.en}</span>
@@ -201,7 +204,7 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
                       </Link>
                       {!mapFailed && (
                         <button type="button" className="me-2 grid size-11 shrink-0 place-items-center rounded-lg text-soft hover:bg-glaze hover:text-cobalt" aria-label={`${t("card.locate")}: ${nameOf(l)}`}
-                          onClick={() => { setSelected(l.id); setView("map"); jump([l], l.id, 16); }}><MapIcon aria-hidden className="size-5" /></button>
+                          onClick={() => { setSelected(l.slug); setView("map"); jump([l], l.slug, 16); }}><MapIcon aria-hidden className="size-5" /></button>
                       )}
                     </li>
                   );

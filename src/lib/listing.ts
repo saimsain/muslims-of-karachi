@@ -1,8 +1,8 @@
 import { daysSince, type JamaatTimes, karachiDay, type Slot, STALE_DAYS, timesAge } from "./times";
 
-/** One mosque in the list the browser downloads. Unknown values are left out to keep it small. */
+/** One mosque in the list the browser downloads. Unknown values are left out to keep it small, and the slug is its key: random ids do not compress. */
 export type Listing = {
-  id: string; slug: string; en?: string; ur?: string; lat: number; lng: number; area?: string; town?: string;
+  slug: string; en?: string; ur?: string; lat: number; lng: number; area?: string; town?: string;
   times?: JamaatTimes; jumuah?: boolean; women?: boolean; parking?: boolean; wheelchair?: boolean; verified?: true;
   /** The day the oldest of its times was last set or confirmed. */
   asOf?: string;
@@ -10,13 +10,13 @@ export type Listing = {
   before?: true;
 };
 type Source = {
-  id: string; slug: string; nameEn: string | null; nameUr: string | null; latitude: number; longitude: number; area: string | null; town: string | null;
+  slug: string; nameEn: string | null; nameUr: string | null; latitude: number; longitude: number; area: string | null; town: string | null;
   times: JamaatTimes; holdsJumuah: boolean | null; womensSpace: boolean | null; parking: boolean | null; wheelchair: boolean | null; isVerified: boolean;
   timesDates: Partial<Record<Slot, string>>; timesUpdatedAt: Date | null; timesConfirmedAt: Date | null;
 };
 /** `season` is when Ramadan last began or ended. */
 export const toListing = (m: Source, season: Date | null = null): Listing => { const age = timesAge(m); return {
-  id: m.id, slug: m.slug, en: m.nameEn ?? undefined, ur: m.nameUr ?? undefined, lat: m.latitude, lng: m.longitude, area: m.area ?? undefined, town: m.town ?? undefined,
+  slug: m.slug, en: m.nameEn ?? undefined, ur: m.nameUr ?? undefined, lat: m.latitude, lng: m.longitude, area: m.area ?? undefined, town: m.town ?? undefined,
   times: Object.keys(m.times).length ? m.times : undefined, jumuah: m.holdsJumuah ?? undefined, women: m.womensSpace ?? undefined,
   parking: m.parking ?? undefined, wheelchair: m.wheelchair ?? undefined, verified: m.isVerified || undefined,
   asOf: age ? karachiDay(age.oldest) : undefined, before: (age && season && age.oldest < season) || undefined,
@@ -37,10 +37,18 @@ export const fold = (s: string) =>
     .replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").replace(/ee/g, "i").replace(/oo/g, "u").replace(/([a-z])\1+/g, "$1").replace(/ah\b/g, "a").replace(/ph/g, "f")
     .replace(/\s+/g, " ").trim();
 export const haystack = (l: Listing) => ` ${fold([l.en, l.ur, l.area, l.town].filter(Boolean).join(" "))}`;
-export const matches = (hay: string, query: string) => {
-  const q = fold(query);
-  return !q || q.split(" ").every((w) => hay.includes(` ${w}`)) || hay.replaceAll(" ", "").includes(q.replaceAll(" ", ""));
+/** Prepares a search once, to try on many listings. */
+export const matcher = (query: string) => {
+  const q = fold(query), parts = q.split(" ").map((w) => ` ${w}`), joined = q.replaceAll(" ", "");
+  return (hay: string) => {
+    if (!q || parts.every((w) => hay.includes(w))) return true;
+    // Spaces left out, as in "gulshaneiqbal". It still has to begin where a word begins.
+    if (!hay.replaceAll(" ", "").includes(joined)) return false;
+    const words = hay.trim().split(" ");
+    return words.some((_, i) => words.slice(i).join("").startsWith(joined));
+  };
 };
+export const matches = (hay: string, query: string) => matcher(query)(hay);
 
 export type Point = { lat: number; lng: number };
 export const metresBetween = (a: Point, b: Point) => {

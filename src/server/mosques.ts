@@ -33,7 +33,7 @@ export const publicColumns = {
   timesSource: mosques.timesSource, timesUpdatedAt: mosques.timesUpdatedAt, timesConfirmedAt: mosques.timesConfirmedAt, timesDates: mosques.timesDates,
   holdsJumuah: mosques.holdsJumuah, womensSpace: mosques.womensSpace, womensNote: mosques.womensNote,
   parking: mosques.parking, wheelchair: mosques.wheelchair, jumuahLanguage: mosques.jumuahLanguage, notes: mosques.notes,
-  fromOsm: sql<boolean>`${mosques.osmId} is not null`,
+  fromOsm: sql<boolean>`${mosques.osmId} is not null`, fromGoogle: sql<boolean>`${mosques.googleId} is not null`,
 };
 const published = eq(mosques.status, "published");
 export type PublicMosque = Awaited<ReturnType<typeof listMosques>>[number];
