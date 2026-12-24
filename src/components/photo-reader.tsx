@@ -46,6 +46,7 @@ export function PhotoReader({ jumuahs, onRead }: { /** How many are in the form 
   const [err, setErr] = useState<Key | null>(null);
   const [shown, setShown] = useState<string | null>(null);
   const [read, setRead] = useState<JamaatTimes | null>(null);
+  const [odd, setOdd] = useState<string | null>(null);
   useEffect(() => () => { if (shown) URL.revokeObjectURL(shown); }, [shown]);
   const pick = (file: File | undefined) => {
     if (!file) return;
@@ -58,7 +59,7 @@ export function PhotoReader({ jumuahs, onRead }: { /** How many are in the form 
       form.set("photo", new File([small], "board.jpg", { type: "image/jpeg" }));
       const r = await attempt(() => readTimesPhoto(form));
       if (!r.ok) return setErr(r.err);
-      setRead(r.data); onRead(r.data);
+      setRead(r.data.times); setOdd(r.data.odd); onRead(r.data.times);
     });
   };
   const missing = read && SLOTS.filter((s) => !read[s]?.length);
@@ -77,6 +78,7 @@ export function PhotoReader({ jumuahs, onRead }: { /** How many are in the form 
         {read && <>
           <p className="font-semibold">{t("photo.done", { read: names(SLOTS.filter((s) => read[s]?.length)) })}</p>
           {read.maghrib && <p>{t("photo.maghrib", { n: Number(read.maghrib.slice(1)), time: timeText(t, resolveTime(read.maghrib, dayStarts(new Date()))!) })}</p>}
+          {odd && <p className="font-semibold">{t("photo.old", { board: timeText(t, resolveTime(odd, dayStarts(new Date()))!), sunset: timeText(t, dayStarts(new Date()).maghrib) })}</p>}
           {read.jumuah && jumuahs > read.jumuah.length && <p>{t("photo.jumuah")}</p>}
           {missing!.length > 0 && <p>{t("photo.missing", { missing: names(missing!) })}</p>}
         </>}

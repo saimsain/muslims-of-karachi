@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "@/db/connect";
 import { rateLimits } from "@/db/schema";
-import { type BoardReading, mergeBoard, timesFromBoard } from "@/lib/board";
+import { type BoardReading, mergeBoard, oddMaghrib, timesFromBoard } from "@/lib/board";
 import { timeProblems } from "@/lib/times";
 import { readPhoto } from "@/server/photo";
 import { addUser, fails, testDb } from "./helpers";
@@ -22,6 +22,13 @@ describe("times from a board", () => {
     expect(timesFromBoard(board({ maghrib: "6:34" }), new Date("2026-10-05T07:00:00Z"))).toEqual({}); // Two weeks behind the sun.
     // A clock left at its summer time.
     expect(timesFromBoard(board({ maghrib: "7:28" }), WINTER)).toEqual({});
+  });
+  it("notices a board or photo from another season", () => {
+    const october = board({ fajr: "6:00", dhuhr: "1:15", asr: "5:00", maghrib: "6:05", isha: "7:45", jumuah: [{ talk: "", jamaat: "1:40" }] });
+    expect(timesFromBoard(october, WINTER)).toEqual({ fajr: "06:00", dhuhr: "13:15", asr: "17:00", isha: "19:45", jumuah: [{ jamaat: "13:40" }] });
+    expect(oddMaghrib(october, WINTER)).toBe("18:05");
+    expect(oddMaghrib(october, new Date("2026-10-16T07:00:00Z"))).toBeNull();
+    expect(oddMaghrib(board({ fajr: "6:00" }), WINTER)).toBeNull();
   });
   it("does not drop what the listing already had", () => {
     const listed = { fajr: "06:00", jumuah: [{ talk: "12:45", jamaat: "13:30" }, { jamaat: "14:15" }] };
@@ -47,7 +54,7 @@ describe("reading a photo", () => {
   it("asks the second model when the first cannot answer", async () => {
     const asked: { model: string; store: boolean }[] = [];
     const ask = (async (_: unknown, init: RequestInit) => { asked.push(JSON.parse(init.body as string)); return asked.length === 1 ? new Response("busy", { status: 429 }) : says(good); }) as typeof fetch;
-    expect(await read(ask)).toEqual({ fajr: "06:30" });
+    expect(await read(ask)).toEqual({ times: { fajr: "06:30" }, odd: null });
     expect(new Set(asked.map((a) => a.model)).size).toBe(2);
     expect(asked.every((a) => a.store === false)).toBe(true);
   });

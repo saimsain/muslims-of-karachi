@@ -37,6 +37,12 @@ export function timesFromBoard(r: BoardReading, now: Date): JamaatTimes {
   return out;
 }
 
+/** A board's Maghrib time that does not fit today's sunset, as "18:05". The photo, or the board itself, may be months old. */
+export function oddMaghrib(r: BoardReading, now: Date): string | null {
+  const at = minutesFor("maghrib", r.maghrib, [16 * 60, 21 * 60]);
+  return at === null || timesFromBoard({ ...r, maghribAfterSunset: "" }, now).maghrib ? null : clock(at);
+}
+
 /** Puts a reading into the times already there. A photo that shows fewer Jumuahs than are listed does not remove any. */
 export function mergeBoard(current: JamaatTimes, read: JamaatTimes): JamaatTimes {
   const { jumuah, ...rest } = read, listed = current.jumuah ?? [];

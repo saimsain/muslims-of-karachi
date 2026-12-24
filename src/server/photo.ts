@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Db } from "@/db/connect";
-import { type BoardReading, timesFromBoard } from "@/lib/board";
+import { type BoardReading, oddMaghrib, timesFromBoard } from "@/lib/board";
 import type { JamaatTimes } from "@/lib/times";
 import { hasTimes } from "@/lib/times";
 import { limit } from "./accounts";
@@ -67,7 +67,7 @@ export async function askModels(jpeg: Uint8Array, key: string, ask: typeof fetch
 }
 
 /** The photo is passed on to be read and is not stored here. The person checks the times before sending them. */
-export async function readPhoto(db: Db, userId: string, sender: string, jpeg: Uint8Array, country: string | null, now = new Date(), key = process.env.GEMINI_API_KEY, ask?: typeof fetch): Promise<JamaatTimes> {
+export async function readPhoto(db: Db, userId: string, sender: string, jpeg: Uint8Array, country: string | null, now = new Date(), key = process.env.GEMINI_API_KEY, ask?: typeof fetch): Promise<{ times: JamaatTimes; odd: string | null }> {
   if (!key || (country && NOT_SERVED.has(country))) throw new AppError("err.photoBusy");
   if (jpeg.length > PHOTO_MAX_BYTES || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) throw new AppError("err.photoFile");
   await limit(db, `photo:${userId}`, 20, DAY);
@@ -79,5 +79,5 @@ export async function readPhoto(db: Db, userId: string, sender: string, jpeg: Ui
   if (!seen) throw new AppError("err.photoBusy");
   const times = seen.isBoard ? timesFromBoard(seen, now) : {};
   if (!hasTimes(times)) throw new AppError("err.photoNone");
-  return times;
+  return { times, odd: oddMaghrib(seen, now) };
 }
