@@ -1,13 +1,13 @@
 // Command-line jobs that need the database: migrate, seed, moderator <contact>, reset-link <contact>.
 // Add --embedded to work on the database `npm run dev` made on this computer.
-import { loadEnvConfig } from "@next/env";
+import nextEnv from "@next/env"; // An older-style package: Node cannot pick names out of it.
 import { eq } from "drizzle-orm";
 import { connectEmbedded, connectPostgres, type Db } from "../src/db/connect";
 import { users } from "../src/db/schema";
 import { seedMosques } from "../src/db/seed";
 import { issueReset, parseContact } from "../src/server/accounts";
 
-loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
+nextEnv.loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
 const args = process.argv.slice(2), embedded = args.includes("--embedded");
 const [job, contact] = args.filter((a) => a !== "--embedded");
 const url = process.env.DATABASE_URL;
