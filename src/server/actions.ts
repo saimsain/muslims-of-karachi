@@ -45,18 +45,20 @@ const claimForm = (c: ClaimForm) => ({ position: str(c?.position), contactPhone:
 export async function setLang(lang: string) {
   (await cookies()).set(LANG_COOKIE, lang === "ur" ? "ur" : "en", { path: "/", maxAge: 31_536_000, sameSite: "lax" });
 }
-export const suggestEdit = async (mosqueId: string, changes: unknown, note: string, trap: string) => run(async () => {
-  if (isBot(trap)) return;
-  await m.suggestEdit(await getDb(), id(mosqueId), changes, str(note), await getSender());
-});
 export const reportMosque = async (mosqueId: string, reason: string, note: string, trap: string) => run(async () => {
   if (isBot(trap)) return;
   await m.reportMosque(await getDb(), id(mosqueId), str(reason), str(note), await getSender());
 });
 export const confirmTimes = async (mosqueId: string, seen: string) => run(async () => m.confirmTimes(await getDb(), id(mosqueId), str(seen), await getSender()));
+
+// ---------- anyone with an account ----------
+export const suggestEdit = async (mosqueId: string, changes: unknown, note: string, trap: string) => run(async () => {
+  if (isBot(trap)) return;
+  await m.suggestEdit(await getDb(), await me(), id(mosqueId), changes, str(note));
+});
 export const submitMosque = async (fields: unknown, claim: ClaimForm | null, trap: string) => run(async () => {
   if (isBot(trap)) return;
-  await m.submitMosque(await getDb(), await getUser(), fields, claim ? claimForm(claim) : null, await getSender());
+  await m.submitMosque(await getDb(), await me(), fields, claim ? claimForm(claim) : null);
 });
 
 // ---------- accounts ----------

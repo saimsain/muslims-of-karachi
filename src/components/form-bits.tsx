@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useId } from "react";
 import type { Key } from "@/i18n";
 import { useLang } from "@/i18n/client";
@@ -35,7 +36,9 @@ export function Trap({ value, onChange }: { value: string; onChange: (v: string)
 }
 export function Problem({ err }: { err: Key | null }) {
   const { t } = useLang();
-  return err ? <p role="alert" className="rounded-lg bg-brick-pale p-3 font-semibold text-brick">{t(err)}</p> : null;
+  if (!err) return null;
+  // Signing in opens apart, so that what was typed here is still here to send afterwards.
+  return <p role="alert" className="rounded-lg bg-brick-pale p-3 font-semibold text-brick">{t(err)}{err === "err.signInFirst" && <> <Link className="link" href="/sign-in" target="_blank">{t("nav.signIn")}</Link></>}</p>;
 }
 export function Submit({ busy, children, disabled }: { busy: boolean; children: React.ReactNode; disabled?: boolean }) {
   const { t } = useLang();

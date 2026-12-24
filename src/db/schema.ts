@@ -144,6 +144,8 @@ export const suggestions = pgTable("suggestions", {
   /** Name and location changes always go to a moderator, even on a claimed mosque. */
   moderatorOnly: boolean("moderator_only").notNull().default(false),
   status: reviewStatus("status").notNull().default("pending"),
+  /** Who sent it. Empty for reports, which need no account, and for what Google Maps shows. */
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
   senderHash: text("sender_hash"),
   decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
   decidedAt: at("decided_at"),
@@ -162,6 +164,8 @@ export const history = pgTable("history", {
   id: uuid("id").primaryKey().defaultRandom(),
   mosqueId: uuid("mosque_id").notNull().references(() => mosques.id, { onDelete: "cascade" }),
   actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+  /** Whose correction it was, when somebody else approved it. */
+  suggestedBy: uuid("suggested_by").references(() => users.id, { onDelete: "set null" }),
   action: text("action").notNull(),
   before: jsonb("before").$type<Record<string, unknown>>().notNull().default({}),
   after: jsonb("after").$type<Record<string, unknown>>().notNull().default({}),

@@ -1,5 +1,6 @@
 "use client";
-import { unstable_rethrow, useRouter } from "next/navigation";
+import Link from "next/link";
+import { unstable_rethrow, usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { useLang } from "@/i18n/client";
 import { setLang, signOut } from "@/server/actions";
@@ -22,4 +23,9 @@ export function SignOut({ className }: { className: string }) {
     navigator.serviceWorker?.controller?.postMessage("forget pages");
     router.push("/"); router.refresh();
    })}>{t("nav.signOut")}</button>;
+}
+/** Somebody adding or correcting a mosque comes back to it after signing in. */
+export function SignInLink({ className, children }: { className: string; children: React.ReactNode }) {
+  const path = usePathname();
+  return <Link className={className} href={/^\/(add|m|invite)(\/|$)/.test(path) ? `/sign-in?next=${encodeURIComponent(path)}` : "/sign-in"}>{children}</Link>;
 }

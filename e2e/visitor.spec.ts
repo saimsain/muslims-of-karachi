@@ -44,11 +44,13 @@ test("Urdu is right to left and stays chosen", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("مسجد شامل کریں");
 });
 test("a visitor's times are checked, applied and confirmed", async ({ browser }) => {
-  const { moderator, item } = await import("./helpers");
+  const { moderator, item, register } = await import("./helpers");
   const page = await visitor(browser, 1);
   await page.goto("/?q=halari memon jama");
   await page.locator("main li a").first().click();
   await page.getByRole("link", { name: "Add the times" }).click();
+  await expect(page.getByText("so we know who sent each correction")).toBeVisible();
+  await register(page, "Halima Visitor", "0300 1110011");
   await page.getByLabel("Fajr").fill("18:30");
   await page.getByRole("button", { name: "Send correction" }).click();
   await expect(page.getByText("does not fit its prayer")).toBeVisible();
@@ -59,8 +61,10 @@ test("a visitor's times are checked, applied and confirmed", async ({ browser })
   await expect(page.getByText("sent for checking")).toBeVisible();
   const mod = await visitor(browser, 2);
   await moderator(mod);
+  await expect(item(mod, "Halari Memon")).toContainText("Sent by Halima Visitor (+923001110011)");
   await item(mod, "Halari Memon").getByRole("button", { name: "Apply" }).click();
-  await expect(item(mod, "Halari Memon")).toHaveCount(0);
+  await expect(item(mod, "Changed by Halima Visitor")).toContainText("Approved by Test Moderator");
+  await expect(item(mod, "Halari Memon").getByRole("button", { name: "Apply" })).toHaveCount(0);
   await page.getByRole("link", { name: "Back to the mosque" }).click();
   await expect(page.getByText("6:30 am", { exact: true })).toBeVisible();
   await expect(page.getByText("3 min after sunset")).toBeVisible();
@@ -92,6 +96,7 @@ test("private pages and hidden data stay private", async ({ page, request }) => 
 test("a dropped connection keeps what was typed, and 10 minutes stays 10", async ({ browser }) => {
   const page = await visitor(browser, 8);
   await page.goto("/m/halari-memon-jama-masjid-halari-memon-society/correct");
+  await (await import("./helpers")).register(page, "Dropped Line", "0300 1110012");
   await page.getByLabel("Maghrib jamaat").selectOption("offset");
   const minutes = page.getByLabel("Minutes after sunset");
   await minutes.fill("");
@@ -126,15 +131,38 @@ test("Back returns to the same search and place in the list", async ({ page }) =
   await expect(page.locator("main li").nth(50)).toBeInViewport();
   expect(await page.locator("main li").nth(50).innerText()).toBe(name);
 });
-test("a half-filled new mosque survives signing in", async ({ browser }) => {
+test("adding a mosque asks for an account first, then comes back", async ({ browser }) => {
   const { register } = await import("./helpers");
   const page = await visitor(browser, 9);
   await page.goto("/add");
-  await page.getByLabel("Name in English").fill("Masjid Draft");
-  await page.getByLabel("I look after this mosque").check();
-  await page.locator("form").getByRole("link", { name: "Sign in" }).click();
+  await expect(page.getByLabel("Name in English")).toHaveCount(0);
   await register(page, "Draft Imam", "0300 1110009");
   await expect(page).toHaveURL(/\/add$/);
+  await page.getByLabel("Name in English").fill("Masjid Draft");
+  await page.getByLabel("I look after this mosque").check();
+  await page.reload();
   await expect(page.getByLabel("Name in English")).toHaveValue("Masjid Draft");
   await expect(page.getByLabel("Your role at the mosque")).toBeVisible();
+});
+test("being signed out halfway keeps what was typed, and the header brings people back", async ({ browser }) => {
+  const { register } = await import("./helpers");
+  const page = await visitor(browser, 10), at = "/m/halari-memon-jama-masjid-halari-memon-society/correct";
+  await page.goto(at);
+  await page.locator("header").getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/sign-in\?next=/);
+  await register(page, "Back Again", "0300 1110015");
+  await expect(page).toHaveURL(new RegExp(`${at}$`));
+  await page.getByLabel("Asr").fill("17:00");
+  await page.context().clearCookies();
+  await page.getByRole("button", { name: "Send correction" }).click();
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("alert").getByRole("link", { name: "Sign in" }).click();
+  const signIn = await opened;
+  await signIn.getByLabel("Mobile number or email").fill("0300 1110015");
+  await signIn.getByLabel("Password").fill("a good password");
+  await signIn.locator("form").getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(signIn).toHaveURL(/my-mosque/);
+  await expect(page.getByLabel("Asr")).toHaveValue("17:00");
+  await page.getByRole("button", { name: "Send correction" }).click();
+  await expect(page.getByText("Your correction was sent")).toBeVisible();
 });

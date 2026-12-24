@@ -6,6 +6,7 @@ import type { Key } from "@/i18n";
 import { useLang } from "@/i18n/client";
 import { distanceText } from "@/i18n/format";
 import { metresBetween, type Point } from "@/lib/listing";
+import { WHATSAPP, waLink } from "@/lib/site";
 import { acceptInvite, claimMosque, register, reportMosque, resetPassword, type Result, signIn, submitMosque } from "@/server/actions";
 import { attempt } from "./attempt";
 import { Field, Problem, Submit, Trap } from "./form-bits";
@@ -38,7 +39,7 @@ export function AuthForm({ next, startWith = "signIn" }: { next: string; startWi
       <Submit busy={busy}>{t(isNew ? "auth.register" : "auth.signIn")}</Submit>
       <div className="space-y-1 border-t border-line pt-4 text-sm">
         <button type="button" className="link min-h-11 text-base" onClick={() => { setMode(isNew ? "signIn" : "register"); setErr(null); }}>{t(isNew ? "auth.toSignIn" : "auth.toRegister")}</button>
-        <p className="text-soft">{isNew ? t("auth.why") : t("auth.forgot")}</p>
+        <p className="text-soft">{isNew ? t("auth.why") : t("auth.forgot")}{!isNew && WHATSAPP && <> <a className="link" target="_blank" rel="noreferrer" href={waLink(t("auth.askResetText"), WHATSAPP)}>{t("auth.askReset")}</a></>}</p>
       </div>
     </form>
   );
@@ -120,7 +121,7 @@ const DRAFT = "add-mosque";
 const readDraft = (): Draft | null => { try { return JSON.parse(sessionStorage.getItem(DRAFT) ?? "null") as Draft | null; } catch { return null; } };
 const saveDraft = (d: Draft) => { try { sessionStorage.setItem(DRAFT, JSON.stringify(d)); } catch { /* see above */ } };
 const forgetDraft = () => { try { sessionStorage.removeItem(DRAFT); } catch { /* see above */ } };
-export function AddForm({ signedIn }: { signedIn: boolean }) {
+export function AddForm() {
   const { t } = useLang();
   const [v, setV] = useState<Identity>(noIdentity);
   const [mine, setMine] = useState(false);
@@ -129,7 +130,7 @@ export function AddForm({ signedIn }: { signedIn: boolean }) {
   const [done, setDone] = useState(false);
   const [restored, setRestored] = useState(false);
   const { err, busy, send } = useSend(() => submitMosque(toFields(v), mine ? claim : null, trap), () => { forgetDraft(); setDone(true); });
-  // Signing in halfway leaves this page, so what was typed is kept in this tab until it is sent.
+  // A phone may drop this page while its owner looks something up, so what was typed is kept in this tab until it is sent.
   /* eslint-disable react-hooks/set-state-in-effect -- only the browser has the draft */
   useEffect(() => {
     const d = readDraft();
@@ -143,8 +144,8 @@ export function AddForm({ signedIn }: { signedIn: boolean }) {
     <form onSubmit={send} className="card relative space-y-5 p-6">
       <IdentityFields key={restored ? "ready" : "start"} value={v} onChange={setV} />
       <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold"><input type="checkbox" className="size-5 accent-cobalt" checked={mine} onChange={(e) => setMine(e.target.checked)} />{t("add.mine")}</label>
-      {mine && (signedIn ? <ClaimFields value={claim} onChange={setClaim} /> : <p className="rounded-lg bg-ochre-pale p-3">{t("claim.signIn")} <Link className="link" href="/sign-in?next=/add">{t("nav.signIn")}</Link></p>)}
-      <Trap value={trap} onChange={setTrap} /><Problem err={err} /><Submit busy={busy} disabled={mine && !signedIn}>{t("add.send")}</Submit>
+      {mine && <ClaimFields value={claim} onChange={setClaim} />}
+      <Trap value={trap} onChange={setTrap} /><Problem err={err} /><Submit busy={busy}>{t("add.send")}</Submit>
     </form>
   );
 }

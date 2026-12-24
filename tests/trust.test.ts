@@ -11,6 +11,9 @@ import { addMosque, addUser, CLAIM, fails, load, testDb } from "./helpers";
 
 let db: Db, mod: User, imam: User, home: Mosque;
 beforeAll(async () => { db = await testDb(); });
+/** The same person each time for the same label. */
+const people = new Map<string, User>();
+const by = async (label: string) => people.get(label) ?? people.set(label, await addUser(db)).get(label)!;
 const claimAndApprove = async (user: User, mosqueId: string) => {
   await m.claimMosque(db, user, mosqueId, CLAIM);
   const [c] = await db.select().from(claims).where(and(eq(claims.mosqueId, mosqueId), eq(claims.userId, user.id)));
@@ -190,14 +193,14 @@ describe("edits", () => {
     await m.setStatus(db, mod, home.id, "hidden");
     expect(await m.mosqueBySlug(db, home.slug)).toBeNull();
     expect((await m.listMosques(db)).some((x) => x.id === home.id)).toBe(false);
-    await fails(m.suggestEdit(db, home.id, { parking: true }, "", "s"), "err.notFound");
+    await fails(m.suggestEdit(db, await by("s"), home.id, { parking: true }, ""), "err.notFound");
     await fails(m.editOwnMosque(db, imam, home.id, { parking: true }), "err.notAllowed");
   });
 });
 
 describe("help from the public", () => {
   it("a correction waits, then the caretaker applies it", async () => {
-    await m.suggestEdit(db, home.id, { times: { fajr: "06:30" } }, "Seen on the board", "v1");
+    await m.suggestEdit(db, await by("v1"), home.id, { times: { fajr: "06:30" } }, "Seen on the board");
     expect((await load(db, home.id)).times).toEqual({});
     const [s] = await m.caretakerSuggestions(db, home.id);
     await fails(m.decideSuggestion(db, await addUser(db), s!.id, true), "err.notAllowed");
@@ -205,19 +208,48 @@ describe("help from the public", () => {
     expect(await load(db, home.id)).toMatchObject({ times: { fajr: "06:30" }, timesSource: "community" });
     await fails(m.decideSuggestion(db, imam, s!.id, true), "err.alreadyDecided");
   });
+  it("keeps who sent a correction and who approved it, for moderators only", async () => {
+    const x = await addMosque(db, { times: { asr: "16:00" } }), sender = await addUser(db);
+    await m.suggestEdit(db, sender, x.id, { times: { fajr: "06:30", asr: null }, parking: true }, "");
+    expect((await m.moderationQueue(db, mod)).openSuggestions.find((s) => s.mosque.id === x.id)!.person).toEqual({ name: sender.name, phone: sender.phone, email: null });
+    const [s] = await m.caretakerSuggestions(db, x.id);
+    expect(Object.keys(s!)).toEqual(["id", "changes", "note", "createdAt"]);
+    await m.decideSuggestion(db, mod, s!.id, true);
+    await m.editOwnMosque(db, imam, home.id, { parking: true });
+    const added = await m.submitMosque(db, sender, { nameEn: "Sent In", latitude: 24.94, longitude: 67.1 }, null);
+    expect((await m.moderationQueue(db, mod)).newMosques.find((q) => q.id === added)!.person).toMatchObject({ name: sender.name });
+    const edits = await m.recentEdits(db, mod), of = (slug: string) => edits.find((e) => e.mosque.slug === slug)!;
+    expect(of(x.slug)).toMatchObject({ action: "suggestion", author: { name: sender.name }, approver: { name: mod.name }, before: { times: { asr: "16:00" } }, after: { times: { fajr: "06:30" }, parking: true } });
+    expect(of(home.slug)).toMatchObject({ action: "edit", author: { name: imam.name }, approver: null });
+    expect((await m.recentEdits(db, mod, sender.phone!.replace("+92", "0"))).map((e) => e.action).sort()).toEqual(["submitted", "suggestion"]);
+    await fails(m.recentEdits(db, imam), "err.notAllowed");
+  });
+  it("a caretaker's new pin leaves their wider correction waiting, and the history keeps both halves of the pin", async () => {
+    const x = await addMosque(db), who = await addUser(db);
+    await m.suggestEdit(db, who, x.id, { nameEn: "Better Name", times: { fajr: "06:30" } }, "");
+    await claimAndApprove(who, x.id);
+    const pin = Number((x.latitude + 0.001).toFixed(6)), waiting = async () => (await m.moderationQueue(db, mod)).openSuggestions.filter((s) => s.mosque.id === x.id).map((s) => s.suggestion);
+    await m.editOwnMosque(db, who, x.id, { latitude: pin });
+    expect((await waiting()).map((s) => Object.keys(s.changes).sort())).toEqual([["nameEn", "times"], ["latitude"]]);
+    await m.decideSuggestion(db, mod, (await waiting())[1]!.id, true);
+    const last = async () => (await m.recentEdits(db, mod)).find((e) => e.mosque.slug === x.slug)!;
+    expect(await last()).toMatchObject({ author: { name: who.name }, before: { latitude: x.latitude, longitude: x.longitude }, after: { latitude: pin, longitude: x.longitude } });
+    await m.revokeMosque(db, mod, x.id, true);
+    expect(await last()).toMatchObject({ action: "revoked", author: { name: mod.name } });
+  });
   it("reports and name changes never go to the caretaker being reported", async () => {
     await m.reportMosque(db, home.id, "notMosque", "", "v2");
-    await m.suggestEdit(db, home.id, { nameEn: "Other name" }, "", "v2");
+    await m.suggestEdit(db, await by("v2"), home.id, { nameEn: "Other name" }, "");
     expect(await m.caretakerSuggestions(db, home.id)).toEqual([]);
     expect((await m.moderationQueue(db, mod)).openSuggestions.filter((s) => s.mosque.id === home.id)).toHaveLength(2);
   });
   it("rejects empty, absurd, sect-labelled and repeated suggestions", async () => {
-    await fails(m.suggestEdit(db, home.id, { parking: null }, "", "v3"), "err.noChange");
-    await fails(m.suggestEdit(db, home.id, { times: { fajr: "18:30" } }, "", "v3"), "err.timeRange");
-    await fails(m.suggestEdit(db, home.id, { notes: "A Barelvi mosque" }, "", "v3"), "err.sect");
-    await fails(m.suggestEdit(db, home.id, { isVerified: true }, "", "v3"), "err.invalid");
-    for (let i = 0; i < 4; i++) await m.suggestEdit(db, home.id, { notes: `Note ${i}` }, "", "v3");
-    await fails(m.suggestEdit(db, home.id, { notes: "Note 5" }, "", "v3"), "err.tooMany");
+    await fails(m.suggestEdit(db, await by("v3"), home.id, { parking: null }, ""), "err.noChange");
+    await fails(m.suggestEdit(db, await by("v3"), home.id, { times: { fajr: "18:30" } }, ""), "err.timeRange");
+    await fails(m.suggestEdit(db, await by("v3"), home.id, { notes: "A Barelvi mosque" }, ""), "err.sect");
+    await fails(m.suggestEdit(db, await by("v3"), home.id, { isVerified: true }, ""), "err.invalid");
+    for (let i = 0; i < 4; i++) await m.suggestEdit(db, await by("v3"), home.id, { notes: `Note ${i}` }, "");
+    await fails(m.suggestEdit(db, await by("v3"), home.id, { notes: "Note 5" }, ""), "err.tooMany");
   });
   it("confirming needs times, counts once a day, and is cleared when times change", async () => {
     const confirm = async (who = "v4") => m.confirmTimes(db, home.id, stable((await load(db, home.id)).times), who);
@@ -238,15 +270,15 @@ describe("help from the public", () => {
   it("a change to one prayer keeps newer changes to others, and only that one looks fresh", async () => {
     const old = new Date("2026-08-01T00:00:00Z");
     const x = await addMosque(db, { times: { fajr: "06:30", isha: "20:00" }, timesUpdatedAt: old, timesSource: "community" });
-    await m.suggestEdit(db, x.id, { times: { isha: "20:15" } }, "", "t1");
-    await m.suggestEdit(db, x.id, { times: { fajr: "06:15" } }, "", "t2");
+    await m.suggestEdit(db, await by("t1"), x.id, { times: { isha: "20:15" } }, "");
+    await m.suggestEdit(db, await by("t2"), x.id, { times: { fajr: "06:15" } }, "");
     for (const s of await m.caretakerSuggestions(db, x.id)) await m.decideSuggestion(db, mod, s.id, true);
     expect((await load(db, x.id)).times).toEqual({ fajr: "06:15", isha: "20:15" });
-    await m.suggestEdit(db, x.id, { times: { fajr: null, asr: "16:30" } }, "", "t2");
+    await m.suggestEdit(db, await by("t2"), x.id, { times: { fajr: null, asr: "16:30" } }, "");
     await m.decideSuggestion(db, mod, (await m.caretakerSuggestions(db, x.id))[0]!.id, true);
     expect((await load(db, x.id)).times).toEqual({ asr: "16:30", isha: "20:15" });
     const y = await addMosque(db, { times: { fajr: "06:30", isha: "20:00" }, timesUpdatedAt: old });
-    await m.suggestEdit(db, y.id, { times: { isha: "20:15" } }, "", "t1");
+    await m.suggestEdit(db, await by("t1"), y.id, { times: { isha: "20:15" } }, "");
     await m.decideSuggestion(db, mod, (await m.caretakerSuggestions(db, y.id))[0]!.id, true);
     expect(timesAge(await load(db, y.id))!.oldest).toEqual(old);
   });
@@ -255,18 +287,18 @@ describe("help from the public", () => {
     await m.editOwnMosque(db, imam, home.id, { notes: null, phone: "" });
     expect(await load(db, home.id)).toMatchObject({ notes: null, phone: null });
     await m.editOwnMosque(db, imam, home.id, { parking: true, address: "Street 4" });
-    await m.suggestEdit(db, home.id, { address: "" }, "", "e1");
+    await m.suggestEdit(db, await by("e1"), home.id, { address: "" }, "");
     await m.decideSuggestion(db, imam, (await m.caretakerSuggestions(db, home.id))[0]!.id, true);
     expect((await load(db, home.id)).address).toBeNull();
   });
   it("corrections never crowd out reports, and a newer one replaces the sender's own", async () => {
     const x = await addMosque(db);
-    await m.suggestEdit(db, x.id, { parking: true }, "", "q0");
-    await m.suggestEdit(db, x.id, { wheelchair: true }, "", "q0");
-    await m.suggestEdit(db, x.id, { parking: false }, "", "q0");
+    await m.suggestEdit(db, await by("q0"), x.id, { parking: true }, "");
+    await m.suggestEdit(db, await by("q0"), x.id, { wheelchair: true }, "");
+    await m.suggestEdit(db, await by("q0"), x.id, { parking: false }, "");
     expect((await m.caretakerSuggestions(db, x.id)).map((s) => s.changes)).toEqual([{ wheelchair: true }, { parking: false }]);
-    for (let i = 1; i <= 18; i++) await m.suggestEdit(db, x.id, { notes: `Note ${i}` }, "", `q${i}`);
-    await fails(m.suggestEdit(db, x.id, { notes: "Full" }, "", "q99"), "err.queueFull");
+    for (let i = 1; i <= 18; i++) await m.suggestEdit(db, await by(`q${i}`), x.id, { notes: `Note ${i}` }, "");
+    await fails(m.suggestEdit(db, await by("q99"), x.id, { notes: "Full" }, ""), "err.queueFull");
     await m.reportMosque(db, x.id, "closed", "", "q99");
   });
   it("remembers both the start and the end of Ramadan", async () => {
@@ -286,11 +318,11 @@ describe("help from the public", () => {
   });
   it("a new mosque stays private until published; one with a claim is published by approving it", async () => {
     const u = await addUser(db), pin = { nameUr: "مسجد نور", latitude: 24.93, longitude: 67.1 };
-    const a = await m.submitMosque(db, null, pin, null, "v5");
+    const a = await m.submitMosque(db, u, pin, null);
     expect((await m.listMosques(db)).some((x) => x.id === a)).toBe(false);
-    await fails(m.submitMosque(db, null, { ...pin, nameUr: "" }, null, "v5"), "err.mosqueName");
-    await fails(m.submitMosque(db, null, { nameEn: "No pin" }, null, "v5"), "err.pin");
-    const b = await m.submitMosque(db, u, pin, CLAIM, "v5");
+    await fails(m.submitMosque(db, u, { ...pin, nameUr: "" }, null), "err.mosqueName");
+    await fails(m.submitMosque(db, u, { nameEn: "No pin" }, null), "err.pin");
+    const b = await m.submitMosque(db, u, pin, CLAIM);
     const [c] = await db.select().from(claims).where(eq(claims.mosqueId, b));
     await m.decideClaim(db, mod, c!.id, true);
     expect(await load(db, b)).toMatchObject({ status: "published", isVerified: true });

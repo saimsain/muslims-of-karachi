@@ -51,6 +51,7 @@ test("claim, approve, edit, invite, accept, revoke", async ({ browser }) => {
 test("add a missing mosque with the map", async ({ browser }) => {
   const page = await visitor(browser, 6), mod = await visitor(browser, 7);
   await page.goto("/add");
+  await register(page, "Noor Sender", "0300 1110013");
   await page.getByLabel("Name in English").fill("Masjid Test Noor");
   await page.getByRole("button", { name: "Send for checking" }).click();
   await expect(page.getByText("Place the pin on the map.")).toBeVisible();
@@ -62,8 +63,9 @@ test("add a missing mosque with the map", async ({ browser }) => {
     await expect(page.getByText("A moderator will check it")).toBeVisible({ timeout: 2500 });
   }).toPass({ timeout: 20_000 });
   await moderator(mod);
-  await item(mod, "Masjid Test Noor").getByRole("button", { name: "Put on the map" }).click();
-  await expect(item(mod, "Masjid Test Noor")).toHaveCount(0);
+  await expect(item(mod, "Sent by Noor Sender")).toContainText("Masjid Test Noor");
+  await item(mod, "Sent by Noor Sender").getByRole("button", { name: "Put on the map" }).click();
+  await expect(item(mod, "Sent by Noor Sender")).toHaveCount(0);
   await page.goto("/?q=test noor");
   await expect(page.locator("main li")).toHaveCount(1);
 });

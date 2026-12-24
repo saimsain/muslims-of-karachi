@@ -27,9 +27,9 @@ export function changeRows(t: T, current: Partial<Record<keyof MosqueChanges, un
   }
   return rows;
 }
-export function ChangeList({ t, rows }: { t: T; rows: Row[] }) {
+export function ChangeList({ t, rows, heads = [t("dash.now"), t("dash.suggested")] }: { t: T; rows: Row[]; heads?: [string, string] }) {
   return (
-    <table className="w-full text-start"><thead className="text-sm text-soft"><tr><th /><th className="pe-3 text-start font-normal">{t("dash.now")}</th><th className="text-start font-normal">{t("dash.suggested")}</th></tr></thead>
+    <table className="w-full text-start"><thead className="text-sm text-soft"><tr><th /><th className="pe-3 text-start font-normal">{heads[0]}</th><th className="text-start font-normal">{heads[1]}</th></tr></thead>
       <tbody>{rows.map((r) => <tr key={r.label} className="border-t border-line align-top"><th scope="row" className="py-1.5 pe-3 text-start font-normal text-soft">{r.label}</th><td className="py-1.5 pe-3 [overflow-wrap:anywhere]" dir="auto">{r.from}</td><td className="py-1.5 font-semibold [overflow-wrap:anywhere]" dir="auto">{r.to}</td></tr>)}</tbody></table>
   );
 }

@@ -38,10 +38,10 @@ Choices made while building V1, and why. `docs/product-concept.md` is the origin
 
 ## Trust model
 
-1. **Unclaimed**: from open data, or added by the public and approved. Anyone can suggest times or corrections; a moderator approves them.
+1. **Unclaimed**: from open data, or added by the public and approved. Anyone with an account can suggest times or corrections; a moderator approves them.
 2. **Run by its caretaker**: a moderator approved the caretaker's claim, or another verified mosque invited them. One caretaker per mosque in V1.
 3. **Invites** name one mosque, work once, last 30 days, and five can be open at a time. Opening the link does nothing until the person presses accept, so message previews cannot use it up. A mosque that already has a caretaker cannot be invited, and one that somebody has asked to claim waits for a moderator. Nobody can accept their own mosque's invite, and one mosque can bring in five others a week. A **new** mosque that arrives by invite stays off the site until a moderator has seen it.
-4. Every step records who did it. **Revoking** removes the caretaker, signs them out, cancels their invites, can put the page back as it was, and lists every mosque they vouched for so a moderator can look at each.
+4. Every step records who did it. Correcting or adding a mosque needs an account since 24 December 2026, by the owner's decision, and the moderators' page shows who sent and who approved each change. Reporting a mistake and confirming times still need none. Numbers and emails are not verified, so a name is what the person typed. **Revoking** removes the caretaker, signs them out, cancels their invites, can put the page back as it was, and lists every mosque they vouched for so a moderator can look at each.
 5. **Corrections** on a mosque with a caretaker go to the caretaker (moderators can act too), otherwise to moderators. Name and pin changes always go to a moderator.
 6. **"These times are right"**: one tap, once a day per person. It is cleared when the times change.
 
@@ -49,7 +49,7 @@ The weak point of invites is one bad caretaker vouching for others. Points 3 and
 
 ## Limits on repeated tries
 
-Counted per address and kept high, because Pakistani mobile networks put many phones behind one address. Signing in is limited per person and address together, so a stranger who knows a caretaker's number cannot lock them out. Making an account does reveal whether a number is already registered; that is accepted, because the alternative needs SMS.
+Counted per account where one is needed, otherwise per address and kept high, because Pakistani mobile networks put many phones behind one address. Signing in is limited per person and address together, so a stranger who knows a caretaker's number cannot lock them out. Making an account does reveal whether a number is already registered; that is accepted, because the alternative needs SMS.
 
 ## Left for later
 

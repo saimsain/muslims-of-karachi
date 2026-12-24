@@ -48,6 +48,7 @@ export const en = {
   "m.google": "From Google Maps, not yet checked.", "m.googleHelp": "If the name or place is wrong, please tell us.",
 
   "suggest.title": "Correct or add details", "suggest.intro": "Change only what you know. {who} checks it before it appears.",
+  "suggest.signIn": "First make an account or sign in, so we know who sent each correction. It takes a minute.",
   "suggest.whoAdmin": "The mosque's caretaker", "suggest.whoMod": "A moderator",
   "suggest.note": "Anything that helps us check? (optional)", "suggest.send": "Send correction", "suggest.done": "Thank you. Your correction was sent for checking.",
   "suggest.back": "Back to the mosque", "suggest.identity": "Name and location",
@@ -65,6 +66,7 @@ export const en = {
   "form.contact": "Mobile number or email", "form.password": "Password", "form.passwordHelp": "At least 8 characters", "form.yourName": "Your name", "form.sending": "Sending…",
 
   "add.title": "Add a mosque", "add.intro": "Check the map first in case it is already listed. A moderator looks at each new mosque before it appears.",
+  "add.signIn": "First make an account or sign in, so we know who added each mosque. It takes a minute.",
   "add.mine": "I look after this mosque", "add.send": "Send for checking", "add.done": "Thank you. A moderator will check it and then it will appear on the map.",
   "add.nearbyWarn": "Already listed close to this pin:",
   "claim.title": "Claim {name}", "claim.intro": "A moderator will check that you look after this mosque, usually by calling you.",
@@ -73,8 +75,8 @@ export const en = {
   "claim.send": "Send claim", "claim.done": "Your claim was sent. A moderator will contact you.", "claim.signIn": "First sign in or make an account, so the page can be handed to you.",
 
   "auth.signIn": "Sign in", "auth.register": "Make an account", "auth.toRegister": "New here? Make an account", "auth.toSignIn": "Already have an account? Sign in",
-  "auth.why": "You only need an account to look after a mosque's page. Searching and sending corrections need none.",
-  "auth.forgot": "Forgot your password? Ask a moderator for a reset link.", "auth.resetTitle": "Choose a new password", "auth.resetSend": "Save password", "auth.resetGone": "This reset link has expired or was already used. Ask a moderator for a new one.",
+  "auth.why": "You need an account to correct or add a mosque, or to look after a mosque's page. Searching needs none. Your name and contact are seen only by moderators.",
+  "auth.forgot": "Forgot your password? Ask a moderator for a reset link.", "auth.askReset": "Ask on WhatsApp", "auth.askResetText": "I forgot my password for Muslims of Karachi. Please send me a reset link.", "auth.resetTitle": "Choose a new password", "auth.resetSend": "Save password", "auth.resetGone": "This reset link has expired or was already used. Ask a moderator for a new one.",
 
   "invite.title": "{from} has invited you", "invite.for": "They have vouched for you as the caretaker of {name}.",
   "invite.body": "Accept to run its page: set jamaat times, facilities and contact details.", "invite.accept": "Accept and take on this page",
@@ -107,7 +109,7 @@ export const en = {
   "err.sect": "Please leave out school of thought. The directory lists every mosque the same way.", "err.timeRange": "One of the times does not fit its prayer. Check am and pm.", "err.noChange": "Nothing has been changed yet.",
   "err.noteNeeded": "Please tell us what is wrong.", "err.queueFull": "Many corrections for this mosque are already waiting. Please try again in a few days.", "err.noTimes": "There are no times to confirm yet.", "err.timesChanged": "These times have been changed since you opened this page.",
   "err.position": "Tell us your role at the mosque.", "err.evidence": "Tell us how we can check, in a sentence or two.", "err.alreadyClaimed": "This mosque already has a caretaker.", "err.claimOpen": "You have already sent a claim for this mosque.",
-  "err.signInFirst": "Sign in first.", "err.notVerified": "Only a verified, published mosque can do that.", "err.inviteLimit": "You already have five open invites. Cancel one or wait for a reply.", "err.inviteGone": "This invite can no longer be used.",
+  "err.signInFirst": "You are signed out. Sign in on the page this opens, then come back here and send again.", "err.notVerified": "Only a verified, published mosque can do that.", "err.inviteLimit": "You already have five open invites. Cancel one or wait for a reply.", "err.inviteGone": "This invite can no longer be used.",
   "err.ownInvite": "An invite is for the caretaker of another mosque. Send the link to them.", "err.claimPending": "Someone has already asked to look after this mosque. A moderator is checking that first.",
   "err.inviteWeek": "This mosque has already brought in five others this week. Please try again in a few days.",
   "err.alreadyDecided": "Someone has already dealt with this.", "err.ownClaim": "Another moderator has to decide your own claim.",

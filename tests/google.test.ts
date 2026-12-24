@@ -79,6 +79,7 @@ describe("the monthly check", () => {
     expect(await takeIn(db, run("b", moved))).toMatchObject({ moved: 0 });
     await m.decideSuggestion(db, await addUser(db, "moderator"), s!.id, true);
     expect(await load(db, x.id)).toMatchObject({ latitude: 24.935, unchecked: false, times: { fajr: "06:00" } });
+    expect((await m.recentEdits(db, await addUser(db, "moderator")))[0]).toMatchObject({ action: "google pin", author: null, approver: { name: expect.any(String) as string } });
   });
   it("drops its own correction when Google moves back or a caretaker takes over", async () => {
     const mod = await addUser(db, "moderator"), at = { latitude: 24.93, longitude: 67.1 };

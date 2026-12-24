@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getT } from "@/i18n/server";
 import { getUser } from "@/server/session";
-import { LangToggle, SignOut } from "./header-buttons";
+import { LangToggle, SignInLink, SignOut } from "./header-buttons";
 import { Logo } from "./logo";
 import { Menu } from "./menu";
 
@@ -13,7 +13,7 @@ export async function Header() {
       <Link className={link} href="/add">{t("nav.add")}</Link>
       <Link className={link} href="/about">{t("nav.about")}</Link>
       {user?.role === "moderator" && <Link className={link} href="/moderate" prefetch={false}>{t("nav.moderate")}</Link>}
-      {user ? <><Link className={link} href="/my-mosque">{t("nav.account")}</Link><SignOut className={link} /></> : <Link className={link} href="/sign-in">{t("nav.signIn")}</Link>}
+      {user ? <><Link className={link} href="/my-mosque">{t("nav.account")}</Link><SignOut className={link} /></> : <SignInLink className={link}>{t("nav.signIn")}</SignInLink>}
     </>
   );
   return (

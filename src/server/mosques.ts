@@ -74,10 +74,10 @@ async function lockMosque(tx: Tx, id: string): Promise<Mosque> {
   if (!m) throw new AppError("err.notFound");
   return m;
 }
-const record = (tx: Tx, mosqueId: string, actorId: string | null, action: string, before: Record<string, unknown> = {}, after: Record<string, unknown> = {}) =>
-  tx.insert(history).values({ mosqueId, actorId, action, before, after });
+const record = (tx: Tx, mosqueId: string, actorId: string | null, action: string, before: Record<string, unknown> = {}, after: Record<string, unknown> = {}, suggestedBy: string | null = null) =>
+  tx.insert(history).values({ mosqueId, actorId, action, before, after, suggestedBy });
 
-async function applyChanges(tx: Tx, m: Mosque, changes: MosqueChanges, actorId: string | null, action: string, source: "admin" | "community") {
+async function applyChanges(tx: Tx, m: Mosque, changes: MosqueChanges, actorId: string | null, action: string, source: "admin" | "community", suggestedBy: string | null = null) {
   const diff = onlyChanged(m, changes);
   const keys = Object.keys(diff) as (keyof Mosque)[];
   if (!keys.length) return;
@@ -93,12 +93,14 @@ async function applyChanges(tx: Tx, m: Mosque, changes: MosqueChanges, actorId: 
   const nameEn = "nameEn" in diff ? diff.nameEn : m.nameEn, nameUr = "nameUr" in diff ? diff.nameUr : m.nameUr;
   if (!nameEn && !nameUr) throw new AppError("err.mosqueName");
   if (diff.latitude !== undefined || diff.longitude !== undefined) {
-    Object.assign(extra, placeOf(diff.latitude ?? m.latitude, diff.longitude ?? m.longitude));
+    const latitude = diff.latitude ?? m.latitude, longitude = diff.longitude ?? m.longitude;
+    // Both halves of the pin, even when only one moved, so the history can show where it was.
+    Object.assign(extra, { latitude, longitude, ...placeOf(latitude, longitude) });
   }
   const next = { ...diff, ...extra } as Partial<Mosque>;
   await tx.update(mosques).set({ ...next, updatedAt: new Date() }).where(eq(mosques.id, m.id));
   const touched = [...new Set([...keys, ...Object.keys(extra)])] as (keyof Mosque)[];
-  await record(tx, m.id, actorId, action, Object.fromEntries(touched.map((k) => [k, m[k]])), next);
+  await record(tx, m.id, actorId, action, Object.fromEntries(touched.map((k) => [k, m[k]])), next, suggestedBy);
 }
 
 const parse = <S extends z.ZodType>(schema: S, input: unknown): z.infer<S> => {
@@ -125,10 +127,8 @@ export async function editOwnMosque(db: Db, user: User, mosqueId: string, input:
     const details = Object.fromEntries(Object.entries(changes).filter(([k]) => !(IDENTITY_KEYS as string[]).includes(k)));
     await applyChanges(tx, m, parse(detailSchema, details), user.id, "edit", "admin");
     if (!Object.keys(identity).length) return { held: false };
-    // A newer request replaces the caretaker's earlier one.
-    await tx.update(suggestions).set({ status: "closed", decidedAt: new Date() })
-      .where(and(eq(suggestions.mosqueId, m.id), eq(suggestions.moderatorOnly, true), eq(suggestions.status, "pending"), eq(suggestions.senderHash, `user:${user.id}`)));
-    await tx.insert(suggestions).values({ mosqueId: m.id, kind: "edit", changes: identity, moderatorOnly: true, senderHash: `user:${user.id}` });
+    await replaceOwn(tx, m.id, `user:${user.id}`, identity);
+    await tx.insert(suggestions).values({ mosqueId: m.id, kind: "edit", changes: identity, moderatorOnly: true, userId: user.id, senderHash: `user:${user.id}` });
     return { held: true };
   });
 }
@@ -146,22 +146,25 @@ async function roomForSuggestion(db: Db, mosqueId: string, sender: string, kind:
   const [open] = await db.select({ n: count() }).from(suggestions).where(and(eq(suggestions.mosqueId, mosqueId), eq(suggestions.status, "pending"), eq(suggestions.kind, kind)));
   if (open!.n >= MAX_OPEN_SUGGESTIONS) throw new AppError("err.queueFull");
 }
-export async function suggestEdit(db: Db, mosqueId: string, input: unknown, note: string, sender: string) {
-  const m = await openListing(db, mosqueId);
-  const changes = onlyChanged(m, parse(changesSchema, input));
-  if (!Object.keys(changes).length) throw new AppError("err.noChange");
-  checkTimes(changes.times);
-  // Somebody correcting their own correction: the newer one replaces it. One about other fields is left alone,
-  // because several people can share an address.
+/** Somebody correcting their own correction: the newer one replaces it. One that also covers other fields is left alone. */
+async function replaceOwn(db: Db | Tx, mosqueId: string, sender: string, changes: MosqueChanges) {
   const parts = (c: MosqueChanges) => [...Object.keys(c), ...Object.keys(c.times ?? {}).map((s) => `times.${s}`)];
   const now = new Set(parts(changes));
   const mine = await db.select({ id: suggestions.id, changes: suggestions.changes }).from(suggestions)
     .where(and(eq(suggestions.mosqueId, mosqueId), eq(suggestions.status, "pending"), eq(suggestions.kind, "edit"), eq(suggestions.senderHash, sender)));
   const replaced = mine.filter((s) => parts(s.changes).every((k) => now.has(k))).map((s) => s.id);
-  await roomForSuggestion(db, mosqueId, sender, "edit");
   if (replaced.length) await db.update(suggestions).set({ status: "closed", decidedAt: new Date() }).where(and(inArray(suggestions.id, replaced), eq(suggestions.status, "pending")));
+}
+export async function suggestEdit(db: Db, user: User, mosqueId: string, input: unknown, note: string) {
+  const sender = `user:${user.id}`;
+  const m = await openListing(db, mosqueId);
+  const changes = onlyChanged(m, parse(changesSchema, input));
+  if (!Object.keys(changes).length) throw new AppError("err.noChange");
+  checkTimes(changes.times);
+  await roomForSuggestion(db, mosqueId, sender, "edit");
+  await replaceOwn(db, mosqueId, sender, changes);
   const identity = IDENTITY_KEYS.some((k) => k in changes);
-  await db.insert(suggestions).values({ mosqueId, kind: "edit", changes, note: cleanText(note).slice(0, 500) || null, moderatorOnly: identity, senderHash: sender });
+  await db.insert(suggestions).values({ mosqueId, kind: "edit", changes, note: cleanText(note).slice(0, 500) || null, moderatorOnly: identity, userId: user.id, senderHash: sender });
 }
 export async function reportMosque(db: Db, mosqueId: string, reason: string, note: string, sender: string) {
   await openListing(db, mosqueId);
@@ -222,15 +225,12 @@ export async function claimMosque(db: Db, user: User, mosqueId: string, input: C
   await db.transaction(async (tx) => { await lockMosque(tx, mosqueId); await insertClaim(tx, user, mosqueId, input); });
 }
 /** Anyone can add a missing mosque. It stays private until a moderator publishes it. */
-export async function submitMosque(db: Db, user: User | null, input: unknown, claim: ClaimInput | null, sender: string) {
+export async function submitMosque(db: Db, user: User, input: unknown, claim: ClaimInput | null) {
   const fields = parse(identityInput, input);
-  await limit(db, `add:${sender}`, 25, DAY);
+  await limit(db, `add:${user.id}`, 25, DAY);
   return db.transaction(async (tx) => {
-    const m = await insertPending(tx, fields, user?.id ?? null);
-    if (claim) {
-      if (!user) throw new AppError("err.signInFirst");
-      await insertClaim(tx, user, m.id, claim);
-    }
+    const m = await insertPending(tx, fields, user.id);
+    if (claim) await insertClaim(tx, user, m.id, claim);
     return m.id;
   });
 }
@@ -354,7 +354,7 @@ export async function decideSuggestion(db: Db, user: User, suggestionId: string,
     const [s] = await tx.update(suggestions).set({ status: approve ? "approved" : "rejected", decidedBy: user.id, decidedAt: new Date() })
       .where(and(eq(suggestions.id, suggestionId), eq(suggestions.status, "pending"))).returning();
     if (!s) throw new AppError("err.alreadyDecided");
-    if (approve && s.kind === "edit") await applyChanges(tx, m, parse(changesSchema, s.changes), user.id, "suggestion", "community");
+    if (approve && s.kind === "edit") await applyChanges(tx, m, parse(changesSchema, s.changes), user.id, s.senderHash === GOOGLE ? "google pin" : "suggestion", "community", s.userId);
     if (approve && s.kind === "edit" && s.moderatorOnly && m.unchecked) await tx.update(mosques).set({ unchecked: false }).where(eq(mosques.id, m.id));
   });
 }
@@ -405,10 +405,11 @@ export async function moderationQueue(db: Db, mod: User, find = "") {
   const listing = { id: mosques.id, slug: mosques.slug, nameEn: mosques.nameEn, nameUr: mosques.nameUr, area: mosques.area, town: mosques.town, latitude: mosques.latitude, longitude: mosques.longitude, status: mosques.status };
   const [openClaims, newMosques, openSuggestions, review, verified, hidden] = await Promise.all([
     db.select({ claim: claims, mosque: listing, person }).from(claims).innerJoin(mosques, eq(mosques.id, claims.mosqueId)).innerJoin(users, eq(users.id, claims.userId)).where(eq(claims.status, "pending")).orderBy(asc(claims.createdAt)).limit(100),
-    db.select({ ...listing, isVerified: mosques.isVerified, address: mosques.address, googleId: mosques.googleId }).from(mosques)
+    db.select({ ...listing, isVerified: mosques.isVerified, address: mosques.address, googleId: mosques.googleId, person }).from(mosques)
+      .leftJoin(history, and(eq(history.mosqueId, mosques.id), eq(history.action, "submitted"))).leftJoin(users, eq(users.id, history.actorId))
       .where(and(eq(mosques.status, "pending"), sql`not exists (select 1 from ${claims} where ${claims.mosqueId} = ${mosques.id} and ${claims.status} = 'pending')`)).orderBy(sql`${mosques.googleId} is not null`, asc(mosques.createdAt)).limit(QUEUE_SHOWN),
-    db.select({ suggestion: suggestions, mosque: mosques, claimed: sql<boolean>`exists (select 1 from ${memberships} where ${memberships.mosqueId} = ${mosques.id})` })
-      .from(suggestions).innerJoin(mosques, eq(mosques.id, suggestions.mosqueId)).where(eq(suggestions.status, "pending")).orderBy(sql`coalesce(${suggestions.senderHash}, '') = ${GOOGLE}`, asc(suggestions.createdAt)).limit(QUEUE_SHOWN),
+    db.select({ suggestion: suggestions, mosque: mosques, person, claimed: sql<boolean>`exists (select 1 from ${memberships} where ${memberships.mosqueId} = ${mosques.id})` })
+      .from(suggestions).innerJoin(mosques, eq(mosques.id, suggestions.mosqueId)).leftJoin(users, eq(users.id, suggestions.userId)).where(eq(suggestions.status, "pending")).orderBy(sql`coalesce(${suggestions.senderHash}, '') = ${GOOGLE}`, asc(suggestions.createdAt)).limit(QUEUE_SHOWN),
     db.select(listing).from(mosques).where(eq(mosques.needsReview, true)).limit(100),
     db.select({ ...listing, via: mosques.verifiedVia, at: mosques.verifiedAt, voucher: { id: voucher.id, nameEn: voucher.nameEn, nameUr: voucher.nameUr, area: voucher.area, isVerified: voucher.isVerified }, person }).from(mosques)
       .leftJoin(memberships, eq(memberships.mosqueId, mosques.id)).leftJoin(users, eq(users.id, memberships.userId)).leftJoin(voucher, eq(voucher.id, mosques.vouchedBy))
@@ -417,6 +418,20 @@ export async function moderationQueue(db: Db, mod: User, find = "") {
     db.select(listing).from(mosques).where(eq(mosques.status, "hidden")).orderBy(desc(mosques.updatedAt)).limit(100),
   ]);
   return { openClaims, newMosques, openSuggestions, review, verified, hidden };
+}
+export const EDITS_SHOWN = 50;
+/** What changed on listings lately, who asked for it and who let it through. `find` narrows it like the verified list. */
+export async function recentEdits(db: Db, mod: User, find = "") {
+  moderator(mod);
+  const author = alias(users, "author"), asPhone = normalizePhone(find), like = `%${find.trim().replace(/[\\%_]/g, "\\$&")}%`;
+  // A caretaker's own edit, or a new mosque, has nobody between its author and the site.
+  return db.select({ id: history.id, action: history.action, before: history.before, after: history.after, at: history.createdAt, mosque: { slug: mosques.slug, nameEn: mosques.nameEn, nameUr: mosques.nameUr, area: mosques.area, town: mosques.town, latitude: mosques.latitude, longitude: mosques.longitude, status: mosques.status },
+    author: { name: author.name, phone: author.phone, email: author.email }, approver: { name: users.name } })
+    .from(history).innerJoin(mosques, eq(mosques.id, history.mosqueId))
+    .leftJoin(author, sql`${author.id} = case when ${history.action} in ('suggestion', 'google pin') then ${history.suggestedBy} else ${history.actorId} end`)
+    .leftJoin(users, and(eq(users.id, history.actorId), inArray(history.action, ["suggestion", "google pin"])))
+    .where(and(or(inArray(history.action, ["edit", "suggestion", "google pin", "submitted"]), and(eq(history.action, "revoked"), sql`${history.after}::text <> '{}'`)), find.trim() ? or(...[mosques.nameEn, mosques.nameUr, mosques.area, author.name, author.phone, author.email].map((c) => ilike(c, like)), asPhone ? eq(author.phone, asPhone) : undefined) : undefined))
+    .orderBy(desc(history.createdAt)).limit(EDITS_SHOWN);
 }
 export const caretakerSuggestions = (db: Db, mosqueId: string) =>
   db.select({ id: suggestions.id, changes: suggestions.changes, note: suggestions.note, createdAt: suggestions.createdAt }).from(suggestions)
