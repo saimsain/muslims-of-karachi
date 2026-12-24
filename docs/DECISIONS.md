@@ -1,0 +1,54 @@
+# Decisions
+
+Choices made while building V1, and why. `docs/product-concept.md` is the original brief.
+
+## Technical
+
+| Choice | Why |
+|---|---|
+| Next.js 16 (App Router), TypeScript, Tailwind 4 | One codebase for site, server and PWA. Same stack as the sister project, Karachi Greeters. |
+| Plain Postgres through Drizzle | Works on Supabase, a VPS or anywhere else. No lock-in to one provider's client library. |
+| PGlite (Postgres compiled to WASM) when `DATABASE_URL` is unset | `npm run dev` and the tests need no installed database, and use the same SQL and migrations as production. |
+| MapLibre GL + OpenFreeMap tiles | Free, no API key, no per-view billing, and clusters thousands of pins on a phone. Mapbox bills per load; Leaflet struggles at this pin count. |
+| Prayer times calculated on the server/client with `adhan` (University of Karachi method) | No outside API to pay for or to fail. |
+| Own small session auth: email or mobile number + password, scrypt, hashed tokens | Mosque staff often have a mobile number and no email they check. Hosted auth charges for SMS and needs an account. |
+
+## Data
+
+- Pre-seeded from OpenStreetMap (ODbL). Every seeded listing is **unclaimed** and says so. The licence requires the visible credit in the footer, map and data page.
+- Phone numbers in OpenStreetMap are **not** imported: many are private mobiles nobody has confirmed.
+- No sect or school-of-thought label is stored or shown.
+- `area` is the nearest named neighbourhood, `town` is the administrative town the pin falls inside.
+
+- A few places belonging to people at risk are left out on purpose. A moderator can hide any listing for the same reason, and it stays hidden.
+
+## Times
+
+- The time a prayer **begins** is calculated and is always labelled so. It is never shown as a jamaat time. A mosque with no jamaat times shows empty clocks.
+- Both Asr start times are shown.
+- Maghrib is stored as "minutes after sunset", because that is how mosques run it. It moves by itself through the year.
+- On Friday the next prayer is Jumuah where the mosque holds it.
+- Each prayer's time keeps its own date. Times nobody has confirmed for 30 days carry a notice asking people to check, going by the oldest time shown.
+- Two people correcting different prayers do not undo each other: only the prayers somebody changed are sent.
+- A stored time that cannot be right for the season (a 6:30 Fajr in June) is treated as unknown when working out the next jamaat.
+- A time that cannot belong to its prayer is refused when typed (for example Fajr at 6:30 pm).
+- Ramadan depends on the moon, so a moderator turns its notice on and off by hand. Times set before the last switch, in either direction, carry a warning.
+
+## Trust model
+
+1. **Unclaimed**: from open data, or added by the public and approved. Anyone can suggest times or corrections; a moderator approves them.
+2. **Run by its caretaker**: a moderator approved the caretaker's claim, or another verified mosque invited them. One caretaker per mosque in V1.
+3. **Invites** name one mosque, work once, last 30 days, and five can be open at a time. Opening the link does nothing until the person presses accept, so message previews cannot use it up. A mosque that already has a caretaker cannot be invited, and one that somebody has asked to claim waits for a moderator. Nobody can accept their own mosque's invite, and one mosque can bring in five others a week. A **new** mosque that arrives by invite stays off the site until a moderator has seen it.
+4. Every step records who did it. **Revoking** removes the caretaker, signs them out, cancels their invites, can put the page back as it was, and lists every mosque they vouched for so a moderator can look at each.
+5. **Corrections** on a mosque with a caretaker go to the caretaker (moderators can act too), otherwise to moderators. Name and pin changes always go to a moderator.
+6. **"These times are right"**: one tap, once a day per person. It is cleared when the times change.
+
+The weak point of invites is one bad caretaker vouching for others. Points 3 and 4 are there for that. If it is abused, the next step is to hold every invited mosque for a moderator.
+
+## Limits on repeated tries
+
+Counted per address and kept high, because Pakistani mobile networks put many phones behind one address. Signing in is limited per person and address together, so a stranger who knows a caretaker's number cannot lock them out. Making an account does reveal whether a number is already registered; that is accepted, because the alternative needs SMS.
+
+## Left for later
+
+Events calendar, questions and answers, statistics for mosques, several caretakers per mosque, donations, native apps, automatic SMS or email.

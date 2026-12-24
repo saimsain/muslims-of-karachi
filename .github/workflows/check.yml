@@ -1,0 +1,45 @@
+name: check
+on: { push: { branches: [main] }, pull_request: }
+permissions: { contents: read }
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+  # The same rules on a real Postgres server, plus the commands used to set up the live database.
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: only-for-this-check }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:only-for-this-check@localhost:5432/postgres
+      DATABASE_URL: postgres://postgres:only-for-this-check@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm test
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+        env: { ALLOW_EMBEDDED_DB: "1", APP_SECRET: only-for-this-check-only-for-this-check }
+      - run: npm run test:e2e
+        env: { PLAYWRIGHT_CHANNEL: chrome }

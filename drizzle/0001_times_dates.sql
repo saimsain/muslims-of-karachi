@@ -1,0 +1,1 @@
+ALTER TABLE "mosques" ADD COLUMN "times_dates" jsonb DEFAULT '{}'::jsonb NOT NULL;

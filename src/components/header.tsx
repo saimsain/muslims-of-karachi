@@ -1,0 +1,32 @@
+import Link from "next/link";
+import { getT } from "@/i18n/server";
+import { getUser } from "@/server/session";
+import { LangToggle, SignOut } from "./header-buttons";
+import { Logo } from "./logo";
+import { Menu } from "./menu";
+
+export async function Header() {
+  const [{ t }, user] = await Promise.all([getT(), getUser()]);
+  const link = "flex min-h-11 items-center rounded-lg px-3 hover:bg-glaze hover:text-cobalt";
+  const links = (
+    <>
+      <Link className={link} href="/add">{t("nav.add")}</Link>
+      <Link className={link} href="/about">{t("nav.about")}</Link>
+      {user?.role === "moderator" && <Link className={link} href="/moderate" prefetch={false}>{t("nav.moderate")}</Link>}
+      {user ? <><Link className={link} href="/my-mosque">{t("nav.account")}</Link><SignOut className={link} /></> : <Link className={link} href="/sign-in">{t("nav.signIn")}</Link>}
+    </>
+  );
+  return (
+    <header className="relative z-30 h-16 border-b border-line bg-paper">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:bg-paper focus:p-3">{t("nav.skip")}</a>
+      <div className="flex h-full items-center justify-between gap-2 px-4">
+        <Link href="/" className="flex items-center gap-2.5 whitespace-nowrap text-lg font-bold text-cobalt-deep"><Logo />{t("site.name")}</Link>
+        <nav className="flex items-center">
+          <div className="hidden items-center md:flex">{links}</div>
+          <LangToggle className={`${link} font-semibold text-cobalt`} />
+          <Menu>{links}</Menu>
+        </nav>
+      </div>
+    </header>
+  );
+}

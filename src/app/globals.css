@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+/* Colours come from Sindhi kashi tilework: cobalt and turquoise on a white glaze, with a touch of ochre. */
+@theme {
+  --color-glaze: #f3f7f9;
+  --color-paper: #ffffff;
+  --color-ink: #13203a;
+  --color-soft: #51607a;
+  --color-line: #d5dfe6;
+  --color-cobalt: #1c3f94;
+  --color-cobalt-deep: #142c69;
+  --color-turquoise: #0d7f86;
+  --color-turquoise-pale: #daf0f0;
+  --color-ochre: #f0b429;
+  --color-ochre-pale: #fdf3d7;
+  --color-brick: #a8321f;
+  --color-brick-pale: #fbe9e5;
+  --font-sans: var(--font-anek), var(--font-nastaliq), system-ui, sans-serif;
+  --radius-card: 10px;
+}
+@layer base {
+  html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+  body { background: var(--color-glaze); color: var(--color-ink); font-family: var(--font-sans); line-height: 1.5; }
+  h1, h2, h3 { line-height: 1.15; font-weight: 650; text-wrap: balance; }
+  /* Dark ring for light backgrounds, ochre ring outside it for the cobalt ones. */
+  :focus-visible { outline: 3px solid var(--color-cobalt-deep); outline-offset: 2px; box-shadow: 0 0 0 7px var(--color-ochre); border-radius: 4px; }
+  button, [type="button"], [type="submit"], summary { cursor: pointer; }
+  /* Nastaliq hangs deep below the line, so Urdu needs more room between lines. */
+  :lang(ur) { font-family: var(--font-nastaliq), var(--font-anek), serif; }
+  html:lang(ur) body { line-height: 2.15; }
+  html:lang(ur) :is(h1, h2, h3) { line-height: 1.9; font-weight: 600; }
+  span:lang(ur), p:lang(ur) { line-height: 2; }
+  .num { font-family: var(--font-anek), sans-serif; font-variant-numeric: tabular-nums; }
+}
+@layer components {
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .4rem 1.05rem; border-radius: 8px; font-weight: 600; text-align: center; line-height: 1.3; transition: background-color .15s, border-color .15s; }
+  .btn-main { background: var(--color-cobalt); color: #fff; }
+  .btn-main:hover { background: var(--color-cobalt-deep); }
+  .btn-plain { background: var(--color-paper); color: var(--color-ink); border: 1px solid #b9c7d3; }
+  .btn-plain:hover { border-color: var(--color-cobalt); color: var(--color-cobalt); }
+  .btn-danger { background: var(--color-paper); color: var(--color-brick); border: 1px solid #dcb3aa; }
+  .btn-danger:hover { background: var(--color-brick-pale); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  html:lang(ur) .btn { line-height: 1.9; }
+  .link { color: var(--color-cobalt); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .link:hover { text-decoration-thickness: 2px; }
+  .field { width: 100%; min-height: 46px; padding: .5rem .8rem; background: var(--color-paper); border: 1px solid #a9b9c8; border-radius: 8px; font-size: 1rem; }
+  .field:focus { outline: 2px solid var(--color-cobalt-deep); outline-offset: 0; box-shadow: 0 0 0 5px var(--color-ochre); border-color: var(--color-cobalt); }
+  .card { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-card); }
+  .page { width: 100%; max-width: 68rem; margin-inline: auto; padding-inline: 1rem; }
+}
+.maplibregl-map { font: inherit; }
+.maplibregl-ctrl-attrib { font-size: 11px; }
+.maplibregl-ctrl-group button { width: 40px; height: 40px; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }

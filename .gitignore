@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+build
+.env*
+!.env.example
+data/raw
+.data
+.data-*
+*.tsbuildinfo
+next-env.d.ts
+test-results
+playwright-report
+.DS_Store
+public/maplibre
