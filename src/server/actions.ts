@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { clearMosqueList } from "./list-cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getDb } from "@/db";
 import { LANG_COOKIE, type Key } from "@/i18n";
 import { getT } from "@/i18n/server";
@@ -9,16 +9,21 @@ import * as accounts from "./accounts";
 import { AppError } from "./errors";
 import { mailReady, resetMail, sendMail } from "./mail";
 import * as m from "./mosques";
+import { PHOTO_MAX_BYTES, readPhoto } from "./photo";
 import { getSender, getUser, startSession, stopSession } from "./session";
 
 export type Result<T = undefined> = { ok: true; data: T } | { ok: false; err: Key };
 
-async function run<T>(work: () => Promise<T>): Promise<Result<T>> {
+/** For work that changes what the site shows. */
+const run = <T,>(work: () => Promise<T>) => answer(async () => {
+  const data = await work();
+  clearMosqueList();
+  revalidatePath("/", "layout");
+  return data;
+});
+async function answer<T>(work: () => Promise<T>): Promise<Result<T>> {
   try {
-    const data = await work();
-    clearMosqueList();
-    revalidatePath("/", "layout");
-    return { ok: true, data };
+    return { ok: true, data: await work() };
   } catch (err) {
     if (err instanceof AppError) return { ok: false, err: err.key };
     console.error(err);
@@ -61,6 +66,14 @@ export const suggestEdit = async (mosqueId: string, changes: unknown, note: stri
 export const submitMosque = async (fields: unknown, claim: ClaimForm | null, trap: string) => run(async () => {
   if (isBot(trap)) return;
   await m.submitMosque(await getDb(), await me(), fields, claim ? claimForm(claim) : null);
+});
+
+/** Only fills in the form. What comes back is sent for checking like any other correction. */
+export const readTimesPhoto = async (form: FormData) => answer(async () => {
+  const user = await me();
+  const photo = form instanceof FormData ? form.get("photo") : null;
+  if (!(photo instanceof File) || photo.size > PHOTO_MAX_BYTES) throw new AppError("err.photoFile");
+  return readPhoto(await getDb(), user.id, await getSender(), new Uint8Array(await photo.arrayBuffer()), (await headers()).get("x-vercel-ip-country"));
 });
 
 // ---------- accounts ----------

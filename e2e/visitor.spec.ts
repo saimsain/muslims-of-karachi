@@ -175,6 +175,8 @@ test("a forgotten password: WhatsApp for a number, then a moderator's link", asy
   await page.context().clearCookies();
   await page.goto("/sign-in");
   await page.getByRole("link", { name: "Forgot your password?" }).click();
+  // Sign-in has a field with the same label, so wait for the new page.
+  await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
   await page.getByLabel("Mobile number or email").fill("0300 1110016");
   await page.getByRole("button", { name: "Continue" }).click();
   // The number is built into the site, so the test follows whichever one it was built with.

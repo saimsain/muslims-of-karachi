@@ -53,6 +53,14 @@ Counted per account where one is needed, otherwise per address and kept high, be
 
 A forgotten password: an account with an email gets a one-hour link by email. One with only a mobile number writes on WhatsApp and a moderator sends the link, because SMS costs money. Whoever meets a limit is sent to WhatsApp too.
 
+## Times from a photo
+
+A photo of the times board is read by Google's Gemini on its free tier, because boards are often clock faces or handwritten Urdu, which a plain text reader cannot manage. The key's project must have no billing attached, so it cannot cost anything. Three daily limits apply: 20 per person, 60 per address, 400 for the site. The reading only fills in the form; the person checks it and a correction still goes through the usual approval. Impossible times are dropped, and a photo never removes a Jumuah already listed. Without `GEMINI_API_KEY` the button is hidden.
+
+## Poster and picture
+
+The picture for WhatsApp is only offered while the times are fresh and fit the season, because it cannot be corrected once it is sent. The poster carries no times for the same reason, only a code that opens the page.
+
 ## Left for later
 
 Events calendar, questions and answers, statistics for mosques, several caretakers per mosque, donations, native apps, automatic SMS.

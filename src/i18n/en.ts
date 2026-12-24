@@ -47,6 +47,14 @@ export const en = {
   "m.report": "Report a problem", "m.nearby": "Nearby mosques", "m.osm": "Location from OpenStreetMap",
   "m.google": "From Google Maps, not yet checked.", "m.googleHelp": "If the name or place is wrong, please tell us.",
 
+  "photo.pick": "Read them from a photo", "photo.take": "Take a photo", "photo.choose": "Choose a photo", "photo.reading": "Reading the board…", "photo.alt": "The photo you chose", "photo.comma": ", ",
+  "photo.help": "Take a straight, clear photo of the jamaat times board, with nobody in it. Google's AI reads it and may keep it. We do not keep it. For people aged 18 and over.",
+  "photo.done": "Filled in below: {read}. Check each one against the board before you send it.", "photo.maghrib": "Maghrib is saved as {n} min after sunset, which is {time} today.", "photo.jumuah": "The form already had more Jumuah times than the photo shows, so check those yourself.", "photo.missing": "Could not read: {missing}.",
+  "share.title": "Help others find these times", "share.titleNone": "Ask people at the mosque to add the times", "share.make": "Make a picture for WhatsApp", "share.send": "Send the picture", "share.save": "Save the picture", "share.alt": "The mosque's name and jamaat times, ready to send",
+  "share.asOf": "As of {date}", "share.stale": "These times are old. Once someone confirms them, you can make a picture of them for WhatsApp.", "share.wrong": "One of these times no longer fits the time of year. Please send a correction. Once it is approved, you can make a picture for WhatsApp.",
+  "share.nothing": "If nothing happens when you press the button, open this page in Chrome or Safari.",
+  "poster.title": "Poster for the notice board", "poster.help": "Print it on A4 and ask the mosque before you put it up. On a phone you can save it as a PDF and send it to a print shop.", "poster.print": "Print or save as PDF",
+  "poster.say": "See or add this mosque's jamaat times", "poster.how": "Point your phone's camera at the code. If a time is missing or has changed, you can add it there.",
   "suggest.title": "Correct or add details", "suggest.intro": "Change only what you know. {who} checks it before it appears.",
   "suggest.signIn": "First make an account or sign in, so we know who sent each correction. It takes a minute.",
   "suggest.whoAdmin": "The mosque's caretaker", "suggest.whoMod": "A moderator",
@@ -110,6 +118,7 @@ export const en = {
 
   "err.offline": "The connection dropped, so this may not have been sent. What you typed is still here. Please try again.",
   "err.generic": "Something went wrong on our side. Please try again.", "err.tooMany": "Too many tries. Please wait a while and try again.", "err.notAllowed": "You do not have access to do that.",
+  "err.photoFile": "That picture could not be opened. Try another photo.", "err.photoBusy": "Photos cannot be read right now. Please type the times in below.", "err.photoNone": "No jamaat times could be read in that photo. Try a straighter, closer one, or type them in below.",
   "err.notFound": "That mosque is no longer listed.", "err.invalid": "Something in the form is not right. Please check it.", "err.contact": "Enter a Pakistani mobile number or an email address.",
   "err.phone": "Enter a Pakistani phone number, like 0300 1234567.", "err.website": "Enter a full web address, like facebook.com/yourmosque.", "err.passwordShort": "Use at least 8 characters.", "err.passwordLong": "That password is too long.",
   "err.name": "Enter your name.", "err.contactTaken": "There is already an account with that number or email. Sign in instead.", "err.signIn": "That number or email and password do not match.", "err.mail": "The email could not be sent. Please try again in a few minutes.", "err.noAccount": "No account uses that number or email.",

@@ -44,6 +44,7 @@ Any host that runs Node, plus any Postgres database. Suggested, both free to sta
 | `APP_SECRET` | no | Long random text. Without it one is worked out from the database address |
 | `NEXT_PUBLIC_SITE_URL` | yes, at build time | Public address, used in invite links |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | no | Shows a link for sending a photo of a mosque's times board, for contact, and for asking for a password reset. Redeploy after setting it |
+| `GEMINI_API_KEY` | no | Lets signed-in people fill in the times from a photo of the board. Free key from aistudio.google.com/apikey, in a project **without billing** so it can never cost anything. Redeploy after setting it |
 | `SMTP_USER`, `SMTP_PASSWORD` | no | The mailbox that sends password reset links. Redeploy after setting them |
 
 The site must sit behind a proxy that sets `X-Forwarded-For` (Vercel, Nginx, Caddy, Traefik and Cloudflare all do). Without one, visitors can pretend to come from many addresses and get past the limits on repeated tries. The server refuses to start when a required setting is missing.

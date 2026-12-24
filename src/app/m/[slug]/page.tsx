@@ -1,19 +1,20 @@
-import { BadgeCheck, Camera, Globe, Navigation, Pencil, Phone } from "lucide-react";
+import { BadgeCheck, Camera, Globe, Navigation, Pencil, Phone, QrCode } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Footer } from "@/components/footer";
 import { MosqueName, OtherName } from "@/components/names";
+import { type CardData, ShareCard } from "@/components/share-card";
 import { ClockBoard, ConfirmTimes, NextJamaat, PrayerStarts, ShareButton } from "@/components/profile-live";
 import { getDb } from "@/db";
-import { nameIn } from "@/i18n";
-import { agoText, distanceText } from "@/i18n/format";
+import { dictionaries, nameIn, translator } from "@/i18n";
+import { agoText, distanceText, prayerName } from "@/i18n/format";
 import { getT } from "@/i18n/server";
 import { directionsUrl, metresBetween } from "@/lib/listing";
 import { stable } from "@/lib/mosque-fields";
-import { SITE_URL, WHATSAPP, waLink } from "@/lib/site";
-import { daysSince, hasTimes, outOfSeason, STALE_DAYS, timesAge } from "@/lib/times";
+import { PHOTO, SITE_URL, WHATSAPP, waLink } from "@/lib/site";
+import { clock12, dayStarts, daysSince, hasTimes, outOfSeason, parseClock, resolveTime, SLOTS, STALE_DAYS, timeProblems, timesAge } from "@/lib/times";
 import { mosqueBySlug, nearbyMosques, season } from "@/server/mosques";
 
 const find = cache(async (slug: string) => mosqueBySlug(await getDb(), decodeURIComponent(slug)));
@@ -40,6 +41,22 @@ export default async function MosquePage({ params }: PageProps<"/m/[slug]">) {
   const when = !age ? null : daysSince(age.oldest, now) !== daysSince(age.newest, now) ? t("m.updatedPart", { when: agoText(t, age.newest, now), old: agoText(t, age.oldest, now) })
     : t(m.timesConfirmedAt ? "m.confirmed" : "m.updated", { when: agoText(t, age.oldest, now) });
   const url = `${SITE_URL}/m/${m.slug}`;
+  const inEn = translator(dictionaries.en), inUr = translator(dictionaries.ur), starts = dayStarts(now);
+  // No picture of times that may be wrong: once sent round a group it cannot be corrected.
+  const wrong = known && (outOfSeason(m.times, now) || timeProblems(m.times, now).length > 0);
+  const card: CardData | null = age && !warning && !wrong ? {
+    slug: m.slug, nameEn: m.nameEn, nameUr: m.nameUr, place: [m.area, m.town !== m.area && m.town].filter(Boolean).join(", "), url, site: url.replace(/^https?:\/\//, ""), heading: t("m.jamaatTimes"),
+    asOf: t("share.asOf", { date: age.oldest.toLocaleDateString(lang === "ur" ? "ur-PK-u-nu-latn" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Karachi" }) }),
+    faces: SLOTS.map((s) => {
+      const label = { en: prayerName(inEn, s), ur: prayerName(inUr, s) };
+      if (s === "jumuah") {
+        const all = (m.holdsJumuah === false ? [] : m.times.jumuah ?? []).map((j) => parseClock(j.jamaat)!);
+        return { ...label, minutes: all[0] ?? null, text: all.map((x) => clock12(x).text).join(" · ") || "—" };
+      }
+      const v = m.times[s], at = v ? resolveTime(v, starts) : null;
+      return { ...label, minutes: at, text: v?.startsWith("+") ? (v === "+0" ? t("m.atSunset") : t("m.afterSunset", { n: Number(v.slice(1)) })) : at === null ? "—" : clock12(at).text };
+    }),
+  } : null;
   const yesNo = (v: boolean | null) => (v === null ? <span className="text-soft">{t("m.unknown")}</span> : t(v ? "m.yes" : "m.no"));
   const facts: [string, React.ReactNode][] = [
     [t("m.address"), [m.address, m.area, m.town !== m.area && m.town].filter(Boolean).join(", ") || <span key="u" className="text-soft">{t("m.unknown")}</span>],
@@ -77,9 +94,18 @@ export default async function MosquePage({ params }: PageProps<"/m/[slug]">) {
           ) : (
             <div className="mt-4"><p>{t("m.noTimes")}</p>
               <div className="mt-3 flex flex-wrap gap-2"><Link className="btn btn-main" href={`/m/${m.slug}/correct`}>{t("m.addTimes")}</Link>
-                {WHATSAPP && <a className="btn btn-plain" href={waLink(t("m.photoText", { name, url }), WHATSAPP)} target="_blank" rel="noreferrer"><Camera aria-hidden className="size-5" />{t("m.photo")}</a>}</div>
+                {PHOTO ? <Link className="btn btn-plain" href={`/m/${m.slug}/correct`}><Camera aria-hidden className="size-5" />{t("photo.pick")}</Link> : WHATSAPP && <a className="btn btn-plain" href={waLink(t("m.photoText", { name, url }), WHATSAPP)} target="_blank" rel="noreferrer"><Camera aria-hidden className="size-5" />{t("m.photo")}</a>}</div>
             </div>
           )}
+        </section>
+
+        <section className="mt-8" aria-labelledby="spread">
+          <h2 id="spread" className="text-xl">{t(known ? "share.title" : "share.titleNone")}</h2>
+          <div className="mt-3 flex flex-wrap items-start gap-2">
+            <Link className="btn btn-plain" href={`/m/${m.slug}/poster`} prefetch={false}><QrCode aria-hidden className="size-5" />{t("poster.title")}</Link>
+            {card && <ShareCard data={card} />}
+          </div>
+          {known && !card && <p className="mt-2 text-sm text-soft">{t(wrong ? "share.wrong" : "share.stale")}</p>}
         </section>
 
         <div className="mt-10 grid items-start gap-6 md:grid-cols-2">

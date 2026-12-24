@@ -5,10 +5,13 @@ import type { Key } from "@/i18n";
 import { useLang } from "@/i18n/client";
 import type { Editable } from "@/lib/editable";
 import { type MosqueChanges, onlyChanged, same, timesPatch } from "@/lib/mosque-fields";
+import { mergeBoard } from "@/lib/board";
 import { mergeTimes } from "@/lib/times";
 import { editMosque, suggestEdit } from "@/server/actions";
+import { PHOTO } from "@/lib/site";
 import { attempt } from "./attempt";
 import { Field, Problem, Submit, Trap, YesNo } from "./form-bits";
+import { PhotoReader } from "./photo-reader";
 import { PinPicker } from "./pin-picker";
 import { TimesEditor } from "./times-editor";
 
@@ -57,6 +60,7 @@ export function MosqueForm({ mosqueId, initial, mode, back }: { mosqueId: string
   return (
     <form onSubmit={submit} className="relative space-y-6">
       <section className={group}><h2 className="text-xl">{t("form.times")}</h2>
+        {PHOTO && <PhotoReader jumuahs={v.times.jumuah?.length ?? 0} onRead={(x) => { setDone(null); setV((o) => ({ ...o, times: mergeBoard(o.times, x), holdsJumuah: x.jumuah ? true : o.holdsJumuah })); }} />}
         <TimesEditor value={v.times} onChange={(x) => set("times", x)} holdsJumuah={v.holdsJumuah} onJumuah={(x) => set("holdsJumuah", x)} />
       </section>
       <section className={group}><h2 className="text-xl">{t("m.about")}</h2>
