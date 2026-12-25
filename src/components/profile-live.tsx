@@ -10,6 +10,7 @@ import { waLink } from "@/lib/site";
 import { confirmTimes } from "@/server/actions";
 import { ClockFace } from "./clock-face";
 import { attempt } from "./attempt";
+import { useStarted } from "./early";
 import { Arrived } from "./form-bits";
 import { NextLine } from "./next-line";
 import { useNow } from "./use-now";
@@ -73,10 +74,11 @@ export function ConfirmTimes({ mosqueId, seen }: { mosqueId: string; seen: strin
   const router = useRouter();
   const [busy, start] = useTransition();
   const [said, setSaid] = useState<{ ok: boolean; key: Key } | null>(null);
+  const props = useStarted(busy);
   if (said?.ok) return <Arrived className="flex min-h-11 items-center gap-2 font-semibold text-turquoise"><Check aria-hidden className="size-5" />{t(said.key)}</Arrived>;
   return (
     <>
-      <button type="button" className="btn btn-main" disabled={busy} onClick={() => start(async () => { const r = await attempt(() => confirmTimes(mosqueId, seen)); setSaid(r.ok ? { ok: true, key: "m.confirmThanks" } : { ok: false, key: r.err }); })}>
+      <button type="button" className="btn btn-main" {...props} onClick={() => start(async () => { const r = await attempt(() => confirmTimes(mosqueId, seen)); setSaid(r.ok ? { ok: true, key: "m.confirmThanks" } : { ok: false, key: r.err }); })}>
         <Check aria-hidden className="size-5" />{t("m.confirm")}
       </button>
       {said && <p role="alert" className="text-brick">{t(said.key)}{said.key === "err.timesChanged" && <> <button type="button" className="link" onClick={() => { setSaid(null); router.refresh(); }}>{t("m.showNew")}</button></>}</p>}

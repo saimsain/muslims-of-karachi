@@ -35,5 +35,11 @@ export function useEarly(inside: RefObject<HTMLElement | null>) {
   }, []);
 }
 const never = () => () => {};
-/** Whether the page's script is running yet. Before that a form would be sent the old way, and what was typed lost. */
-export const useStarted = () => useSyncExternalStore(never, () => true, () => false);
+/**
+ * For a button that cannot work until the page's script is running. Before that a tap would be lost without a word,
+ * and a form would be sent the old way, losing what was typed.
+ */
+export function useStarted(busy: boolean | undefined) {
+  const started = useSyncExternalStore(never, () => true, () => false);
+  return { disabled: busy || !started, "data-waiting": started ? undefined : "" };
+}

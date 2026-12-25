@@ -49,7 +49,7 @@ export function Problem({ err, more }: { err: Key | null; more?: string }) {
 }
 export function Submit({ busy, children, disabled }: { busy: boolean; children: React.ReactNode; disabled?: boolean }) {
   const { t } = useLang();
-  const button = useRef<HTMLButtonElement>(null), started = useStarted();
+  const button = useRef<HTMLButtonElement>(null), props = useStarted(busy || disabled);
   useEarly(button);
-  return <button ref={button} type="submit" className="btn btn-main w-full sm:w-auto" data-waiting={started ? undefined : ""} disabled={busy || disabled || !started}>{busy ? t("form.sending") : children}</button>;
+  return <button ref={button} type="submit" className="btn btn-main w-full sm:w-auto" {...props}>{busy ? t("form.sending") : children}</button>;
 }

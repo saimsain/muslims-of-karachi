@@ -10,7 +10,7 @@ import { cityNow, dayStarts, KARACHI } from "@/lib/times";
 import { placeText } from "@/lib/urdu-places";
 import type { Bounds, Camera, MosqueMap } from "./mosque-map";
 import { NextLine } from "./next-line";
-import { useEarly } from "./early";
+import { useEarly, useStarted } from "./early";
 import { useMosques } from "./use-mosques";
 import { useNow } from "./use-now";
 
@@ -57,6 +57,7 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
   const scrollTo = useRef(0);
   const top = useRef<HTMLElement>(null);
   useEarly(top);
+  const locator = useStarted(locating === "busy");
   const query = useDeferredValue(q);
 
   // The address is what counts: on Back, and offline, the page itself was made for a different search.
@@ -204,10 +205,10 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
               <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-soft" />
               <input className="field !ps-10" type="search" value={q} placeholder={t("home.search")} onChange={(e) => { setQ(e.target.value); reset(); }} />
             </label>
-            <button type="button" className={`btn grow !px-3.5 ${catching ? "btn-plain" : "btn-main"}`} onClick={() => locate(false)} disabled={locating === "busy"}>
+            <button type="button" className={`btn grow !px-3.5 ${catching ? "btn-plain" : "btn-main"}`} onClick={() => locate(false)} {...locator}>
               <LocateFixed aria-hidden className="size-5" />{t("home.near")}
             </button>
-            <button type="button" aria-pressed={catching} className={`btn grow !px-3.5 ${catching ? "btn-main" : "btn-plain"}`} onClick={() => { if (catching) { setCatching(false); reset(); } else locate(true); }} disabled={locating === "busy"}>
+            <button type="button" aria-pressed={catching} className={`btn grow !px-3.5 ${catching ? "btn-main" : "btn-plain"}`} onClick={() => { if (catching) { setCatching(false); reset(); } else locate(true); }} {...locator}>
               <Footprints aria-hidden className="size-5" />{t("catch.on")}
             </button>
           </div>
