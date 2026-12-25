@@ -6,11 +6,12 @@ import { useLang } from "@/i18n/client";
 import type { Editable } from "@/lib/editable";
 import { type MosqueChanges, onlyChanged, same, timesPatch } from "@/lib/mosque-fields";
 import { mergeBoard } from "@/lib/board";
-import { mergeTimes } from "@/lib/times";
+import { type JamaatTimes, mergeTimes, timeProblems } from "@/lib/times";
+import { prayerName } from "@/i18n/format";
 import { editMosque, suggestEdit } from "@/server/actions";
 import { PHOTO } from "@/lib/site";
 import { attempt } from "./attempt";
-import { Field, Problem, Submit, Trap, YesNo } from "./form-bits";
+import { Arrived, Field, Problem, Submit, Trap, YesNo } from "./form-bits";
 import { PhotoReader } from "./photo-reader";
 import { PinPicker } from "./pin-picker";
 import { TimesEditor } from "./times-editor";
@@ -55,7 +56,9 @@ export function MosqueForm({ mosqueId, initial, mode, back }: { mosqueId: string
       }
     });
   };
-  if (mode === "suggest" && done) return <div role="status" className="card p-6"><p className="text-lg font-semibold">{t(done)}</p><a className="btn btn-main mt-4" href={back}>{t("suggest.back")}</a></div>;
+  if (mode === "suggest" && done) return <Arrived className="card p-6"><p className="text-lg font-semibold">{t(done)}</p><a className="btn btn-main mt-4" href={back}>{t("suggest.back")}</a></Arrived>;
+  // Only the times this person changed, as the server judges only those.
+  const wrong = err === "err.timeRange" ? timeProblems(Object.fromEntries(Object.entries(timesPatch(base.times, v.times) ?? {}).filter(([, x]) => x !== null)) as JamaatTimes, new Date()).map((s) => prayerName(t, s)) : [];
   const group = "card space-y-5 p-5";
   return (
     <form onSubmit={submit} className="relative space-y-6">
@@ -81,8 +84,8 @@ export function MosqueForm({ mosqueId, initial, mode, back }: { mosqueId: string
       </details>
       {mode === "suggest" && <Field label={t("suggest.note")}>{(a) => <textarea {...a} className="field min-h-20" dir="auto" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>}
       <Trap value={trap} onChange={setTrap} />
-      <Problem err={err} />
-      {done && <p role="status" className="rounded-lg bg-turquoise-pale p-3 font-semibold text-[#0a5d62]">{t(done)}</p>}
+      <Problem err={err} more={wrong.length ? t("err.timeWhich", { prayers: wrong.join(t("photo.comma")) }) : undefined} />
+      {done && <p role="status" className="rounded-lg bg-turquoise-pale p-3 font-semibold text-turquoise-deep">{t(done)}</p>}
       <Submit busy={busy}>{t(mode === "suggest" ? "suggest.send" : "dash.save")}</Submit>
     </form>
   );

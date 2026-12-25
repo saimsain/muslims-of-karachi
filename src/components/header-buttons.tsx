@@ -11,7 +11,7 @@ export function LangToggle({ className }: { className: string }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const other = lang === "en" ? "ur" : "en";
-  return <button type="button" lang={other} disabled={busy} className={className} onClick={() => start(async () => { try { await setLang(other); router.refresh(); } catch (err) { unstable_rethrow(err); window.alert(t("err.offline")); } })}>{t("nav.language")}</button>;
+  return <button type="button" lang={other} disabled={busy} className={`${className} ${other === "ur" ? "[font-family:var(--font-urdu-label),serif]" : ""}`} onClick={() => start(async () => { try { await setLang(other); router.refresh(); } catch (err) { unstable_rethrow(err); window.alert(t("err.offline")); } })}>{t("nav.language")}</button>;
 }
 export function SignOut({ className }: { className: string }) {
   const { t } = useLang();

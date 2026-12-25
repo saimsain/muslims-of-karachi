@@ -24,6 +24,41 @@ test("a search with no result offers to add the mosque", async ({ page }) => {
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.locator("main li")).toHaveCount(30);
 });
+test("a neighbourhood is found by its nickname, in both scripts, and with a slip of the thumb", async ({ page }) => {
+  await page.goto("/?q=PECHS");
+  await expect(page.locator("main li").first()).toBeVisible();
+  const count = page.getByRole("status").filter({ hasText: /\d+ mosques/ }), n = /\d+ mosques/.exec((await count.textContent())!)![0];
+  expect(parseInt(n)).toBeGreaterThan(20);
+  await page.getByRole("searchbox").fill("پی ای سی ایچ ایس");
+  await expect(page).toHaveURL(/q=%D9/);
+  await expect(count).toContainText(n);
+  await page.getByRole("searchbox").fill("bahadarabad");
+  await expect(page.getByText("These are close")).toBeVisible();
+  await expect(page.locator("main li").first()).toContainText("Bahadurabad");
+});
+test("catch a jamaat shows only what can still be reached", async ({ browser }) => {
+  const ctx = await browser.newContext({ geolocation: { latitude: 24.8138, longitude: 67.0299 }, permissions: ["geolocation"], serviceWorkers: "block" });
+  const page = await ctx.newPage(), at = (slug: string, lat: number, times: object) => ({ slug, en: slug, lat, lng: 67.0299, times, asOf: "2026-12-20" });
+  await page.clock.setFixedTime(new Date("2026-12-24T13:10:00+05:00"));
+  await page.route("**/api/mosques", (r) => r.fulfill({ json: [at("Near Masjid", 24.816, { dhuhr: "13:30" }), at("Hurry Masjid", 24.8175, { dhuhr: "13:18" }), at("Late Masjid", 24.82, { dhuhr: "13:12" }), at("Far Masjid", 25, { dhuhr: "13:30" }), { slug: "x", en: "Silent Masjid", lat: 24.814, lng: 67.03 }] }));
+  await page.goto("/");
+  const row = (name: string) => page.locator("main li").filter({ hasText: name });
+  await expect(row("Late Masjid")).toBeVisible();
+  await page.getByRole("button", { name: "Catch a jamaat" }).click();
+  await expect(page.locator("main li")).toHaveCount(2);
+  await expect(row("Near Masjid")).toContainText(/Easy to make · \d min walk/);
+  await expect(row("Hurry Masjid")).toContainText("Leave now");
+  // Turned off again, everything is back, and it is said which ones are too far.
+  await page.getByRole("button", { name: "Catch a jamaat" }).click();
+  await expect(page.locator("main li")).toHaveCount(5);
+  await expect(row("Late Masjid")).toContainText("Too late to reach from here");
+  await page.clock.setFixedTime(new Date("2026-12-24T14:30:00+05:00"));
+  await page.reload();
+  await page.getByRole("button", { name: "Catch a jamaat" }).click();
+  await expect(page.getByText("Only 4 mosques have jamaat times here so far.")).toBeVisible();
+  await page.getByRole("button", { name: "Show mosques near me" }).click();
+  await expect(row("Silent Masjid")).toBeVisible();
+});
 test("near me sorts by distance", async ({ browser }) => {
   const ctx = await browser.newContext({ geolocation: { latitude: 24.8138, longitude: 67.0299 }, permissions: ["geolocation"] });
   const page = await ctx.newPage();
@@ -31,6 +66,7 @@ test("near me sorts by distance", async ({ browser }) => {
   await expect(page.locator("main li")).toHaveCount(30);
   await page.getByRole("button", { name: "Near me" }).click();
   await expect(page.getByText("Nearest to you first")).toBeVisible();
+  await expect(page.locator("main li").first()).toContainText(/\d (km|m)/);
   const text = await page.locator("main li").evaluateAll((els) => els.slice(0, 6).map((e) => /([\d.]+) (km|m)/.exec(e.textContent ?? "")!));
   const d = text.map((m) => Number(m[1]) * (m[2] === "km" ? 1000 : 1));
   expect(d).toEqual([...d].sort((a, b) => a - b));
@@ -89,7 +125,7 @@ test("private pages and hidden data stay private", async ({ page, request }) => 
   expect((await request.get("/m/not-a-mosque")).status()).toBe(404);
   const list = await (await request.get("/api/mosques")).json();
   expect(list.length).toBeGreaterThan(2500);
-  const allowed = ["slug", "en", "ur", "lat", "lng", "area", "town", "times", "jumuah", "women", "parking", "wheelchair", "verified", "asOf", "before"];
+  const allowed = ["slug", "en", "ur", "lat", "lng", "area", "town", "times", "jumuah", "women", "parking", "wheelchair", "verified", "asOf", "before", "also"];
   expect([...new Set(list.flatMap((x: object) => Object.keys(x)))].filter((k) => !allowed.includes(k as string))).toEqual([]);
 });
 

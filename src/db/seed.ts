@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+import { eq, sql } from "drizzle-orm";
+import { placeOf } from "@/lib/places";
 import type { Db } from "./connect";
 import { googlePlaces, mosques } from "./schema";
 
@@ -27,6 +29,18 @@ export async function seedMosques(db: Db): Promise<number> {
     added += inserted.length;
   }
   return added;
+}
+
+/** Brings the neighbourhood of each mosque in step with src/lib/places.ts. It only ever comes from the pin, so nobody's edit is lost. */
+export async function refreshAreas(db: Db): Promise<number> {
+  const rows = await db.select({ id: mosques.id, lat: mosques.latitude, lng: mosques.longitude, area: mosques.area }).from(mosques);
+  const changed = rows.map((m) => ({ ...m, to: placeOf(m.lat, m.lng).area })).filter((m) => m.to && m.to !== m.area);
+  for (let i = 0; i < changed.length; i += 500) {
+    const list = sql.join(changed.slice(i, i + 500).map((m) => sql`(${m.id}::uuid, ${m.lat}::float8, ${m.lng}::float8, ${m.to}::text)`), sql`, `);
+    // The pin is compared as well: it may have been moved since it was read.
+    await db.execute(sql`update ${mosques} set area = v.area from (values ${list}) as v(id, lat, lng, area) where ${eq(mosques.id, sql`v.id`)} and ${mosques.latitude} = v.lat and ${mosques.longitude} = v.lng`);
+  }
+  return changed.length;
 }
 
 /** The places already weighed by hand in December 2026, so the monthly check starts from there. Only fills an empty table. */

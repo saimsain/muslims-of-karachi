@@ -26,6 +26,6 @@ const UR: [string, string, string[]][] = [
 ];
 export default async function About() {
   const { t, lang } = await getT();
-  return <Narrow title={t("nav.about")} intro={t("site.description")}>{(lang === "ur" ? UR : EN).map(([id, h, ps]) => <section key={id} id={id} className="mb-8"><h2 className="text-xl">{h}</h2>{ps.map((p) => <p key={p} className="mt-2">{p}</p>)}</section>)}
+  return <Narrow title={t("nav.about")} intro={t("site.description")}>{(lang === "ur" ? UR : EN).map(([id, h, ps]) => <section key={id} id={id} className="mb-8 max-w-[65ch]"><h2 className="text-xl">{h}</h2>{ps.map((p) => <p key={p} className="mt-2">{p}</p>)}</section>)}
     <p className="text-soft"><a className="link" href="https://www.openstreetmap.org/copyright">{t("footer.data")}</a> (ODbL). {t("footer.google")}. <Link className="link" href="/add">{t("nav.add")}</Link></p></Narrow>;
 }

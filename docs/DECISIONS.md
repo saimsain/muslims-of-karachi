@@ -20,7 +20,7 @@ Choices made while building V1, and why. `docs/product-concept.md` is the origin
 - Google Maps is checked again every month by Apify calling this site directly. No n8n, no key on the site, and no extra service to keep running. New finds wait for a moderator.
 - Phone numbers in OpenStreetMap are **not** imported: many are private mobiles nobody has confirmed.
 - No sect or school-of-thought label is stored or shown.
-- `area` is the nearest named neighbourhood, `town` is the administrative town the pin falls inside.
+- `area` is the neighbourhood the pin falls inside, or the nearest named one where there is no outline. `town` is the administrative town the pin falls inside.
 
 - A few places belonging to people at risk are left out on purpose. A moderator can hide any listing for the same reason, and it stays hidden.
 
@@ -35,6 +35,19 @@ Choices made while building V1, and why. `docs/product-concept.md` is the origin
 - A stored time that cannot be right for the season (a 6:30 Fajr in June) is treated as unknown when working out the next jamaat.
 - A time that cannot belong to its prayer is refused when typed (for example Fajr at 6:30 pm).
 - Ramadan depends on the moon, so a moderator turns its notice on and off by hand. Times set before the last switch, in either direction, carry a warning.
+
+## Finding a place by the name people use
+
+- A mosque's neighbourhood is worked out from its pin, against outlines from OpenStreetMap (`src/lib/localities.json`, made by `scripts/build-localities.mjs`). Before, it was the nearest named dot on the map, so nothing was ever "in PECHS". Each live deploy brings stored names in step; nobody types them, so no edit is lost, and page addresses stay as they are.
+- The list also carries the other names for a spot: the wider place, a main road within 300 m, a few landmarks. Long forms, common spellings and Urdu place names are added in the browser.
+- When nothing is spelled as typed, words of four letters or more may have one letter wrong, and the page says it is showing close matches.
+
+## Catching a jamaat
+
+- Shows jamaats in the next 90 minutes that can still be reached. Travel is a rough guess from the straight distance: 80 m a minute on foot when near, otherwise 20 km/h and three minutes to park. The page says it is a guess.
+- Only times a mosque or a visitor gave are used, never calculated ones. With few times known, the page says how few and asks for more.
+- On Fridays every Jumuah counts, so the second is offered when the first is out of reach. The talk is shown apart from the jamaat.
+- The position never leaves the phone.
 
 ## Trust model
 

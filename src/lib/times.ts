@@ -36,8 +36,12 @@ const toMinutes = (date: Date, day: LocalMoment) =>
 
 /** When each prayer begins today, in minutes since midnight. Not the jamaat time. */
 export type DayStarts = Record<Prayer, number> & { sunrise: number; asrHanafi: number };
+/** The last few days worked out: a list asks for the same day once per row. */
+const worked = new Map<string, DayStarts>();
 export function dayStarts(now: Date, at: { lat: number; lng: number } = KARACHI): DayStarts {
-  const day = karachiMoment(now);
+  const day = karachiMoment(now), key = `${day.y}-${day.m}-${day.d},${at.lat},${at.lng}`;
+  const kept = worked.get(key);
+  if (kept) return kept;
   const coords = new Coordinates(at.lat, at.lng);
   // adhan reads the local calendar fields of the Date it is given.
   const calendarDay = new Date(day.y, day.m, day.d, 12);
@@ -48,10 +52,13 @@ export function dayStarts(now: Date, at: { lat: number; lng: number } = KARACHI)
   };
   const shafi = compute(Madhab.Shafi);
   const min = (x: Date) => toMinutes(x, day);
-  return {
+  const starts: DayStarts = {
     fajr: min(shafi.fajr), sunrise: min(shafi.sunrise), dhuhr: min(shafi.dhuhr), asr: min(shafi.asr),
     asrHanafi: min(compute(Madhab.Hanafi).asr), maghrib: min(shafi.maghrib), isha: min(shafi.isha),
   };
+  if (worked.size > 20) worked.clear();
+  worked.set(key, starts);
+  return starts;
 }
 
 const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -165,6 +172,17 @@ export function nextJamaat(times: JamaatTimes, holdsJumuah: boolean | null, now:
   const set = times.fajr ? resolveTime(times.fajr, tomorrow) : null;
   const fajr = set !== null && inSeason("fajr", set, tomorrow) ? set : null;
   return { slot: "fajr", at: fajr, inMinutes: fajr === null ? null : fajr + 1440 - Math.floor(day.minutes), tomorrow: true };
+}
+
+/** Every jamaat still to come today at one mosque, soonest first. Several Jumuahs count separately. */
+export function stillToCome(times: JamaatTimes, holdsJumuah: boolean | null, now: Date): { slot: Slot; at: number; inMinutes: number; talk?: number }[] {
+  const day = karachiMoment(now), today = dayStarts(now), from = Math.floor(day.minutes);
+  const jumuah = day.weekday === 5 && holdsJumuah !== false;
+  return PRAYERS.flatMap((p): { slot: Slot; at: number | null; talk?: number }[] => {
+    if (p === "dhuhr" && jumuah) return (times.jumuah ?? []).map((j) => ({ slot: "jumuah" as const, at: parseClock(j.jamaat), talk: (j.talk && parseClock(j.talk)) || undefined }));
+    return times[p] ? [{ slot: p, at: resolveTime(times[p], today) }] : [];
+  }).filter((x): x is { slot: Slot; at: number; talk?: number } => x.at !== null && x.at >= from && inSeason(x.slot, x.at, today))
+    .sort((a, b) => a.at - b.at).map((x) => ({ ...x, inMinutes: x.at - from }));
 }
 
 /** The prayer the whole city is in or waiting for, for the home page heading. */

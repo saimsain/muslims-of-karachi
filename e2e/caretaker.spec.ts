@@ -58,6 +58,8 @@ test("add a missing mosque with the map", async ({ browser }) => {
   await page.locator(".maplibregl-canvas").waitFor();
   await page.locator(".maplibregl-canvas").focus();
   await page.keyboard.press("ArrowUp");
+  // A tap brings that spot under the pin, for anyone who finds dragging hard.
+  await page.locator(".maplibregl-canvas").click({ position: { x: 90, y: 90 } });
   await expect(async () => {
     await page.getByRole("button", { name: "Send for checking" }).click();
     await expect(page.getByText("A moderator will check it")).toBeVisible({ timeout: 2500 });

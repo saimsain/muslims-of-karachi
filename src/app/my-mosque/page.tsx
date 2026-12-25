@@ -10,6 +10,7 @@ import { type Key, nameIn } from "@/i18n";
 import { getT } from "@/i18n/server";
 import { toEditable } from "@/lib/editable";
 import { caretakerSuggestions, listInvites, myClaims, myMosques } from "@/server/mosques";
+import { placeText } from "@/lib/urdu-places";
 import { requireUser } from "@/server/session";
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await getT()).t("dash.title"), robots: { index: false } }; }
@@ -26,7 +27,7 @@ export default async function MyMosque() {
       {!parts.length && <div className="card p-6"><p className="text-lg font-semibold">{t("dash.none")}</p><p className="mt-1 text-soft">{t("dash.noneHelp")}</p><div className="mt-4 flex flex-wrap gap-2"><Link className="btn btn-main" href="/">{t("nav.find")}</Link><Link className="btn btn-plain" href="/add">{t("nav.add")}</Link></div></div>}
       {parts.map(({ m, suggestions, invites }) => (
         <div key={m.id} className="mb-14 space-y-8">
-          <div><h2 className="text-2xl">{nameIn(lang, m)}</h2><p className="text-soft">{[m.area, m.town].filter(Boolean).join(", ")}</p>
+          <div><h2 className="text-2xl">{nameIn(lang, m)}</h2><p className="text-soft">{placeText(lang, m.area, m.town)}</p>
             {m.status === "pending" ? <p className="mt-2 rounded-lg bg-ochre-pale p-3">{t("dash.pending")}</p> : <p className="flex flex-wrap gap-x-4"><Link className="link" href={`/m/${m.slug}`}>{t("dash.view")}</Link><Link className="link" href={`/m/${m.slug}/poster`}>{t("poster.title")}</Link></p>}</div>
           {suggestions.length > 0 && <section><h3 className="mb-3 text-xl">{t("dash.suggestions")}</h3><ul className="space-y-4">{suggestions.map((s) => (
             <li key={s.id} className="card p-5"><ChangeList t={t} rows={changeRows(t, m, s.changes)} />{s.note && <p className="mt-3 text-soft" dir="auto">“{s.note}”</p>}

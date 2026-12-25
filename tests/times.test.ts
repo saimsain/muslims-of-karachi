@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cityNow, clock12, dayStarts, daysSince, karachiMoment, mergeTimes, nextJamaat, outOfSeason, timeProblems, toClock } from "@/lib/times";
+import { cityNow, clock12, dayStarts, daysSince, karachiMoment, mergeTimes, nextJamaat, outOfSeason, stillToCome, timeProblems, toClock } from "@/lib/times";
+import { reach, travel } from "@/lib/listing";
 
 const at = (s: string) => new Date(`${s}+05:00`);
 const THU = "2026-12-24", FRI = "2026-12-25";
@@ -90,4 +91,28 @@ describe("checking submitted times", () => {
   it("writes 12-hour times", () => {
     expect(clock12(0)).toEqual({ text: "12:00", pm: false }); expect(clock12(765)).toEqual({ text: "12:45", pm: true });
   });
+});
+describe("catching the next jamaat", () => {
+  const times = { fajr: "06:30", dhuhr: "13:30", asr: "16:30", maghrib: "+3", isha: "20:00", jumuah: [{ talk: "13:00", jamaat: "13:30" }, { jamaat: "14:15" }] };
+  const mosque = { times };
+  it("lists what is left of the day, with every Jumuah on a Friday", () => {
+    expect(stillToCome(times, true, at(`${FRI}T13:31:00`)).map((x) => x.slot)).toEqual(["jumuah", "asr", "maghrib", "isha"]);
+    expect(stillToCome(times, null, at(`${THU}T13:00:00`))[0]).toMatchObject({ slot: "dhuhr", at: 810, inMinutes: 30 });
+    expect(stillToCome(times, false, at(`${FRI}T13:00:00`))[0]!.slot).toBe("dhuhr");
+    expect(stillToCome({ fajr: "03:00" }, null, at(`${THU}T01:00:00`))).toEqual([]); // Cannot be right in December.
+  });
+  it("walks when it is near and rides when it is not", () => {
+    expect(travel(300)).toEqual({ minutes: 5, walk: true });
+    expect(travel(5000)).toEqual({ minutes: 25, walk: false });
+  });
+  it("says whether there is time to spare", () => {
+    expect(reach(mosque, 300, at(`${THU}T13:00:00`))).toMatchObject({ slot: "dhuhr", easy: true, minutes: 5 });
+    expect(reach(mosque, 300, at(`${THU}T13:22:00`))).toMatchObject({ slot: "dhuhr", easy: false });
+    expect(reach(mosque, 5000, at(`${THU}T13:22:00`))).toBeNull(); // Zuhr is out of reach and Asr is hours away.
+  });
+  it("offers the second Jumuah when the first is out of reach, and gives the talk apart from the jamaat", () => {
+    expect(reach(mosque, 300, at(`${FRI}T12:40:00`))).toMatchObject({ slot: "jumuah", at: 810, talk: 780 });
+    expect(reach(mosque, 5000, at(`${FRI}T13:20:00`))).toMatchObject({ slot: "jumuah", at: 855, minutes: 25 });
+  });
+  it("is silent about a mosque whose times nobody has given", () => expect(reach({}, 100, at(`${THU}T13:00:00`))).toBeNull());
 });

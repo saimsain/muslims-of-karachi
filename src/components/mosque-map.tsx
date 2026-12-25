@@ -1,8 +1,9 @@
 "use client";
 import type { GeoJSONSource, Map as MapLibre, Marker } from "maplibre-gl";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLang } from "@/i18n/client";
 import type { Listing, Point } from "@/lib/listing";
-import { createMap } from "./map-setup";
+import { createMap, mapWords } from "./map-setup";
 
 export type Bounds = { w: number; s: number; e: number; n: number };
 export type Camera = { center: [number, number]; zoom: number };
@@ -23,6 +24,9 @@ const toData = (items: Listing[], nameOf: Props["nameOf"]) => ({
 });
 
 export function MosqueMap(props: Props) {
+  const { t } = useLang();
+  const words = useRef(mapWords(t));
+  const [drawn, setDrawn] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibre | null>(null);
   const ready = useRef(false);
@@ -49,7 +53,7 @@ export function MosqueMap(props: Props) {
   useEffect(() => {
     let gone = false;
     let made: MapLibre | undefined;
-    createMap(box.current!, latest.current.start ?? {}, () => { if (!gone) latest.current.onFail(); }).then(({ map: m, lib }) => {
+    createMap(box.current!, { ...latest.current.start, locale: words.current }, () => { if (!gone) latest.current.onFail(); }).then(({ map: m, lib }) => {
       made = m;
       if (gone) return m.remove();
       map.current = m;
@@ -62,17 +66,19 @@ export function MosqueMap(props: Props) {
       };
       showMe.current();
       m.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");
-      m.on("load", () => {
+      // As soon as the map can hold them, not when its last tile is in: on a weak connection that can take a minute.
+      m.once("style.load", () => {
         const empty = { type: "FeatureCollection" as const, features: [] };
         m.addSource("mosques", { type: "geojson", data: empty, cluster: true, clusterRadius: 46, clusterMaxZoom: 14 });
         m.addSource("chosen", { type: "geojson", data: empty });
         m.addLayer({ id: "groups", type: "circle", source: "mosques", filter: ["has", "point_count"], paint: { "circle-color": "#1c3f94", "circle-opacity": 0.9, "circle-radius": ["step", ["get", "point_count"], 15, 20, 19, 100, 25], "circle-stroke-width": 3, "circle-stroke-color": "#ffffff" } });
         m.addLayer({ id: "group-counts", type: "symbol", source: "mosques", filter: ["has", "point_count"], layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": ["Noto Sans Bold"], "text-size": 13, "text-allow-overlap": true }, paint: { "text-color": "#ffffff" } });
         // Filled when jamaat times are known, hollow when they are not.
-        m.addLayer({ id: "pins", type: "circle", source: "mosques", filter: ["!", ["has", "point_count"]], paint: { "circle-color": ["case", ["get", "known"], "#0d7f86", "#ffffff"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 5, 16, 9], "circle-stroke-width": 2.5, "circle-stroke-color": ["case", ["get", "known"], "#ffffff", "#1c3f94"] } });
+        m.addLayer({ id: "pins", type: "circle", source: "mosques", filter: ["!", ["has", "point_count"]], paint: { "circle-color": ["case", ["get", "known"], "#0b747b", "#ffffff"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 5, 16, 9], "circle-stroke-width": 2.5, "circle-stroke-color": ["case", ["get", "known"], "#ffffff", "#1c3f94"] } });
         m.addLayer({ id: "names", type: "symbol", source: "mosques", minzoom: 14.5, filter: ["!", ["has", "point_count"]], layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12.5, "text-offset": [0, 1.1], "text-anchor": "top", "text-max-width": 9 }, paint: { "text-color": "#13203a", "text-halo-color": "#ffffff", "text-halo-width": 1.6 } });
         m.addLayer({ id: "chosen", type: "circle", source: "chosen", paint: { "circle-color": "#1c3f94", "circle-radius": 11, "circle-stroke-width": 5, "circle-stroke-color": "#f0b429" } });
         ready.current = true;
+        setDrawn(true);
         paint();
         focusNow();
       });
@@ -103,5 +109,10 @@ export function MosqueMap(props: Props) {
   useEffect(focusNow, [key]);
   useEffect(() => { showMe.current?.(); }, [props.me]);
 
-  return <div ref={box} role="application" aria-label={props.label} className="h-full w-full" />;
+  return (
+    <>
+      <div ref={box} role="application" aria-label={props.label} className="h-full w-full" />
+      {!drawn && <p className="pointer-events-none absolute inset-x-0 top-1/3 text-center text-soft">{t("home.mapLoading")}</p>}
+    </>
+  );
 }

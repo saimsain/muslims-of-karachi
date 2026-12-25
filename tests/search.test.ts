@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { haystack, matches, mayHaveChanged, toListing, type Listing } from "@/lib/listing";
+import { haystack, matches, mayHaveChanged, namedMatcher, nearMatcher, toListing, type Listing } from "@/lib/listing";
 import { mentionsSect, normalizePhone, changesSchema, onlyChanged, timesPatch } from "@/lib/mosque-fields";
-import { placeOf } from "@/lib/places";
+import { alsoKnownAs, placeOf } from "@/lib/places";
+import { placeText } from "@/lib/urdu-places";
 import { en } from "@/i18n/en";
 import { ur } from "@/i18n/ur";
 import seed from "../data/seed/mosques.json";
@@ -10,12 +11,43 @@ const l = (en: string, area = "", ur?: string): Listing => ({ slug: "x", en, are
 describe("search", () => {
   it.each([
     ["madinah mosque", l("Madina Masjid")], ["gulshan e iqbal", l("X", "Gulshan-e-Iqbal Block 5")], ["gulshaneiqbal", l("X", "Gulshan-e-Iqbal")],
-    ["jamia noorani", l("Jama Masjid Noorani")], ["nurani", l("Noorani Masjid")], ["مدینہ", l("Madina", "", "مسجد مدینہ")], ["", l("Any")],
+    ["jamia noorani", l("Jama Masjid Noorani")], ["masjid e tooba", l("Tooba Masjid")], ["nurani", l("Noorani Masjid")], ["مدینہ", l("Madina", "", "مسجد مدینہ")], ["", l("Any")],
   ])("%s", (q, m) => expect(matches(haystack(m), q)).toBe(true));
   it("does not match everything", () => {
     expect(matches(haystack(l("Bilal Masjid", "Korangi")), "clifton")).toBe(false);
     expect(matches(haystack(l("Masjid Hafiz Qari Ali")), "zzzzqqq")).toBe(false);
     expect(matches(haystack(l("Bilal Masjid", "Korangi")), "bilal clifton")).toBe(false);
+  });
+});
+describe("Karachi's own names for places", () => {
+  const at = (lat: number, lng: number): Listing => { const p = placeOf(lat, lng); return { ...l("Some Masjid"), lat, lng, area: p.area ?? undefined, town: p.town ?? undefined, also: alsoKnownAs(lat, lng, p.area) }; };
+  it.each([
+    [24.866, 67.0573, ["PECHS", "P.E.C.H.S.", "p e c h s", "pakistan employees", "پی ای سی ایچ ایس"]],
+    [24.8433, 67.0541, ["DHA", "Defence", "defense", "DHA Phase 2", "gol masjid", "گول مسجد"]],
+    [24.9317, 67.0739, ["FB Area", "F.B. Area", "federal b area", "ایف بی ایریا"]],
+    [24.8508, 67.0036, ["I.I. Chundrigar", "II Chundrigar Road"]],
+    [24.921, 67.129, ["Johar", "Jauhar", "gulistan e jauhar", "گلستان جوہر"]],
+    [24.937, 67.0765, ["Water Pump"]],
+    [24.9651, 67.067, ["Nagan Chowrangi", "ناگن چورنگی"]],
+  ])("%d, %d", (lat, lng, asked) => { const hay = haystack(at(lat, lng)); for (const q of asked) expect(matches(hay, q), `${q} in ${hay}`).toBe(true); });
+  it("does not stretch a name over the rest of the city", () => {
+    expect(matches(haystack(at(24.8138, 67.0299)), "PECHS")).toBe(false);
+    expect(matches(haystack(at(24.8138, 67.0299)), "gol masjid")).toBe(false);
+  });
+  it("puts the mosque of that name before a neighbourhood that only begins like it", () => {
+    const own = namedMatcher("Gol Masjid");
+    expect(own({ ...l("Tooba Masjid"), also: ["Gol Masjid"] })).toBe(true);
+    expect(own(l("Bilal Masjid", "Golimar"))).toBe(false);
+  });
+  it("forgives one wrong letter in a longer word, and no more", () => {
+    const hay = haystack(l("Bilal Masjid", "Bahadurabad"));
+    for (const q of ["bahadarabad", "bahadurabd", "bahaduarbad", "bilaal bahdurabad"]) expect(nearMatcher(q)(hay), q).toBe(true);
+    for (const q of ["clifton", "zzzzqqq", "xy", "bilal clifton"]) expect(nearMatcher(q)(hay), q).toBe(false);
+  });
+  it("shows places in the reader's language, once", () => {
+    expect(placeText("ur", "FB Area Block 14", "Gulberg")).toBe("ایف بی ایریا بلاک 14، گلبرگ");
+    expect(placeText("en", "Lyari", "Lyari")).toBe("Lyari");
+    expect(placeText("ur", "Lalazar", null)).toBe("Lalazar");
   });
 });
 describe("fields", () => {

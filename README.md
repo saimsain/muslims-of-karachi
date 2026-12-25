@@ -53,6 +53,6 @@ There are more notes for the person deploying it in [.env.example](.env.example)
 
 ## Before opening it to the public
 
-- **Urdu needs a fluent reader.** The Urdu in `src/i18n/ur.ts` is a draft nobody has checked.
+- **Urdu needs a fluent reader.** The Urdu in `src/i18n/ur.ts`, and the place names in `src/lib/urdu-places.ts`, are a draft nobody has checked.
 - **Somebody must watch the moderation page.** Claims, new mosques and corrections wait there.
 - **Forgotten passwords:** people with an email account get a link by email once `SMTP_USER` and `SMTP_PASSWORD` are set. Those with only a mobile number write on WhatsApp, and a moderator sends them a link: the site does not send SMS.

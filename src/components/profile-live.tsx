@@ -10,6 +10,7 @@ import { waLink } from "@/lib/site";
 import { confirmTimes } from "@/server/actions";
 import { ClockFace } from "./clock-face";
 import { attempt } from "./attempt";
+import { Arrived } from "./form-bits";
 import { NextLine } from "./next-line";
 import { useNow } from "./use-now";
 
@@ -36,15 +37,15 @@ export function ClockBoard({ times, holdsJumuah, initialNow }: P) {
       ? [jumuah[0]!.talk && t("m.talk", { time: timeText(t, parseClock(jumuah[0]!.talk)!) }), ...jumuah.slice(1).map((j) => timeText(t, parseClock(j.jamaat)!))].filter(Boolean).join(" · ") : undefined,
   });
   return (
-    <ul className="grid grid-cols-3 gap-x-2 gap-y-6 rounded-[14px] bg-cobalt px-3 py-6 text-center text-white sm:grid-cols-6 sm:px-5">
+    <ul className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-x-2 gap-y-6 rounded-[14px] bg-cobalt px-3 py-6 text-center text-white sm:grid-cols-6 sm:px-5">
       {faces.map(({ slot, at, sub }) => {
         const isNext = next.slot === slot && next.at !== null;
         return (
           <li key={slot} className="flex flex-col items-center">
             <ClockFace minutes={at} next={isNext} />
             <span className="mt-2 font-semibold">{prayerName(t, slot)}</span>
-            <span className={at === null ? "text-sm text-[#c5d3f2]" : "num text-xl font-bold leading-tight"}>{at === null ? (slot === "jumuah" && sub ? sub : t(slot === "jumuah" ? "m.jumuahUnknown" : "m.notAdded")) : timeText(t, at)}</span>
-            {at !== null && sub && <span className="text-xs text-[#dbe5fa]">{sub}</span>}
+            <span className={at === null ? "text-sm text-mist" : "num text-xl font-bold leading-tight"}>{at === null ? (slot === "jumuah" && sub ? sub : t(slot === "jumuah" ? "m.jumuahUnknown" : "m.notAdded")) : timeText(t, at)}</span>
+            {at !== null && sub && <span className="text-xs text-mist">{sub}</span>}
           </li>
         );
       })}
@@ -72,7 +73,7 @@ export function ConfirmTimes({ mosqueId, seen }: { mosqueId: string; seen: strin
   const router = useRouter();
   const [busy, start] = useTransition();
   const [said, setSaid] = useState<{ ok: boolean; key: Key } | null>(null);
-  if (said?.ok) return <p role="status" className="flex min-h-11 items-center gap-2 font-semibold text-turquoise"><Check aria-hidden className="size-5" />{t(said.key)}</p>;
+  if (said?.ok) return <Arrived className="flex min-h-11 items-center gap-2 font-semibold text-turquoise"><Check aria-hidden className="size-5" />{t(said.key)}</Arrived>;
   return (
     <>
       <button type="button" className="btn btn-main" disabled={busy} onClick={() => start(async () => { const r = await attempt(() => confirmTimes(mosqueId, seen)); setSaid(r.ok ? { ok: true, key: "m.confirmThanks" } : { ok: false, key: r.err }); })}>

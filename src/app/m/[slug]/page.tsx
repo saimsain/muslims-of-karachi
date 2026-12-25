@@ -13,6 +13,7 @@ import { agoText, distanceText, prayerName } from "@/i18n/format";
 import { getT } from "@/i18n/server";
 import { directionsUrl, metresBetween } from "@/lib/listing";
 import { stable } from "@/lib/mosque-fields";
+import { placeText } from "@/lib/urdu-places";
 import { PHOTO, SITE_URL, WHATSAPP, waLink } from "@/lib/site";
 import { clock12, dayStarts, daysSince, hasTimes, outOfSeason, parseClock, resolveTime, SLOTS, STALE_DAYS, timeProblems, timesAge } from "@/lib/times";
 import { mosqueBySlug, nearbyMosques, season } from "@/server/mosques";
@@ -22,8 +23,8 @@ const find = cache(async (slug: string) => mosqueBySlug(await getDb(), decodeURI
 export async function generateMetadata({ params }: PageProps<"/m/[slug]">): Promise<Metadata> {
   const [m, { t, lang }] = await Promise.all([find((await params).slug), getT()]);
   if (!m) return { title: t("notFound.title") };
-  const place = [m.area, m.town].filter(Boolean).join(", ");
-  return { title: [nameIn(lang, m), m.area].filter(Boolean).join(", "), description: `${nameIn(lang, m)}, ${place}. ${t("site.tagline")}.`, alternates: { canonical: `/m/${m.slug}` } };
+  const place = placeText(lang, m.area, m.town);
+  return { title: [nameIn(lang, m), placeText(lang, m.area)].filter(Boolean).join(", "), description: `${nameIn(lang, m)}, ${place}. ${t("site.tagline")}.`, alternates: { canonical: `/m/${m.slug}` } };
 }
 
 export default async function MosquePage({ params }: PageProps<"/m/[slug]">) {
@@ -59,7 +60,7 @@ export default async function MosquePage({ params }: PageProps<"/m/[slug]">) {
   } : null;
   const yesNo = (v: boolean | null) => (v === null ? <span className="text-soft">{t("m.unknown")}</span> : t(v ? "m.yes" : "m.no"));
   const facts: [string, React.ReactNode][] = [
-    [t("m.address"), [m.address, m.area, m.town !== m.area && m.town].filter(Boolean).join(", ") || <span key="u" className="text-soft">{t("m.unknown")}</span>],
+    [t("m.address"), [m.address, placeText(lang, m.area, m.town)].filter(Boolean).join(lang === "ur" ? "، " : ", ") || <span key="u" className="text-soft">{t("m.unknown")}</span>],
     [t("m.jumuah"), yesNo(m.holdsJumuah)],
     ...(m.jumuahLanguage ? [[t("m.language"), m.jumuahLanguage] as [string, React.ReactNode]] : []),
     [t("m.women"), <>{yesNo(m.womensSpace)}{m.womensNote && <span className="block text-sm text-soft" dir="auto">{m.womensNote}</span>}</>],
@@ -71,14 +72,14 @@ export default async function MosquePage({ params }: PageProps<"/m/[slug]">) {
         <header>
           <h1 className="text-3xl sm:text-4xl"><MosqueName m={m} lang={lang} /></h1>
           <OtherName m={m} lang={lang} className="mt-1 text-xl text-soft" />
-          <p className="mt-2 text-lg text-soft">{[m.area, m.town !== m.area && m.town].filter(Boolean).join(", ")}</p>
+          <p className="mt-2 text-lg text-soft">{placeText(lang, m.area, m.town)}</p>
           {m.unchecked && !m.isVerified && <p className="mt-3 rounded-lg bg-ochre-pale p-3"><b>{t("m.google")}</b> {t("m.googleHelp")} <Link className="link" href={`/m/${m.slug}/report`}>{t("m.report")}</Link></p>}
           {known && <p className="mt-2 text-lg"><NextJamaat times={m.times} holdsJumuah={m.holdsJumuah} initialNow={iso} /></p>}
           <div className="mt-5 flex flex-wrap gap-2">
             <a className="btn btn-main" href={directionsUrl(here)} target="_blank" rel="noreferrer"><Navigation aria-hidden className="size-5" />{t("m.directions")}</a>
             {m.phone && <a className="btn btn-plain" href={`tel:${m.phone}`}><Phone aria-hidden className="size-5" />{t("m.call")}</a>}
             {m.website && <a className="btn btn-plain" href={m.website} target="_blank" rel="noreferrer nofollow ugc"><Globe aria-hidden className="size-5" />{t("m.website")}</a>}
-            <ShareButton text={t("m.shareText", { name, area: m.area ?? m.town ?? "" })} url={url} />
+            <ShareButton text={t("m.shareText", { name, area: placeText(lang, m.area ?? m.town) })} url={url} />
           </div>
         </header>
 
@@ -113,7 +114,7 @@ export default async function MosquePage({ params }: PageProps<"/m/[slug]">) {
             <h2 id="facts" className="text-xl">{t("m.about")}</h2>
             <dl className="mt-3 divide-y divide-line">{facts.map(([k, v]) => <div key={k} className="grid grid-cols-[2fr_3fr] gap-4 py-2"><dt className="text-soft">{k}</dt><dd dir="auto">{v}</dd></div>)}</dl>
             {m.notes && <><h3 className="mt-4 font-semibold">{t("m.notes")}</h3><p className="mt-1 whitespace-pre-line" dir="auto">{m.notes}</p></>}
-            <p className="mt-4 flex gap-4 text-sm"><Link className="link" href={`/m/${m.slug}/correct`}>{t("m.fix")}</Link><Link className="link" href={`/m/${m.slug}/report`}>{t("m.report")}</Link></p>
+            <p className="mt-2 flex flex-wrap gap-x-5 text-sm"><Link className="link tap" href={`/m/${m.slug}/correct`}>{t("m.fix")}</Link><Link className="link tap" href={`/m/${m.slug}/report`}>{t("m.report")}</Link></p>
           </section>
           <section className="card p-5" aria-labelledby="starts">
             <h2 id="starts" className="text-xl">{t("m.starts")}</h2>
@@ -134,7 +135,7 @@ export default async function MosquePage({ params }: PageProps<"/m/[slug]">) {
         <section className="mt-10" aria-labelledby="near">
           <h2 id="near" className="text-xl">{t("m.nearby")}</h2>
           <ul className="card mt-3 divide-y divide-line">{near.map(({ x, d }) => (
-            <li key={x.id}><Link href={`/m/${x.slug}`} prefetch={false} className="flex items-baseline justify-between gap-3 px-5 py-3 hover:text-cobalt"><span><MosqueName m={x} lang={lang} /> <span className="text-sm text-soft">{x.area}</span></span><span className="shrink-0 text-sm text-soft">{distanceText(t, d)}</span></Link></li>
+            <li key={x.id}><Link href={`/m/${x.slug}`} prefetch={false} className="flex items-baseline justify-between gap-3 px-5 py-3 hover:text-cobalt"><span><MosqueName m={x} lang={lang} /> <span className="text-sm text-soft">{placeText(lang, x.area)}</span></span><span className="shrink-0 text-sm text-soft">{distanceText(t, d)}</span></Link></li>
           ))}</ul>
           {m.fromOsm && <p className="mt-3 text-sm text-soft">{t("m.osm")}</p>}
         </section>

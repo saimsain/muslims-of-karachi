@@ -9,7 +9,7 @@ import { metresBetween, type Point } from "@/lib/listing";
 import { MAIL, WHATSAPP, waLink } from "@/lib/site";
 import { acceptInvite, claimMosque, register, reportMosque, requestReset, resetPassword, type Result, signIn, submitMosque } from "@/server/actions";
 import { attempt } from "./attempt";
-import { Field, Problem, Submit, Trap } from "./form-bits";
+import { Arrived, Field, Problem, Submit, Trap } from "./form-bits";
 import { PinPicker } from "./pin-picker";
 import { useMosques } from "./use-mosques";
 
@@ -18,7 +18,7 @@ function useSend<T>(work: () => Promise<Result<T>>, after: (data: T) => void) {
   const [busy, start] = useTransition();
   return { err, busy, setErr, send: (e: React.FormEvent) => { e.preventDefault(); setErr(null); start(async () => { const r = await attempt(work); if (r.ok) after(r.data); else setErr(r.err); }); } };
 }
-const Done = ({ text, back, backText }: { text: string; back: string; backText: string }) => <div role="status" className="card p-6"><p className="text-lg font-semibold">{text}</p><Link className="btn btn-main mt-4" href={back}>{backText}</Link></div>;
+const Done = ({ text, back, backText }: { text: string; back: string; backText: string }) => <Arrived className="card p-6"><p className="text-lg font-semibold">{text}</p><Link className="btn btn-main mt-4" href={back}>{backText}</Link></Arrived>;
 
 export function AuthForm({ next, startWith = "signIn" }: { next: string; startWith?: "signIn" | "register" }) {
   const { t } = useLang();
@@ -53,9 +53,9 @@ export function ForgotForm() {
   const typed = `\u2066${contact.trim()}\u2069`;
   const ask = WHATSAPP && <a className={via === "whatsapp" ? "btn btn-main" : "link"} target="_blank" rel="noreferrer" href={waLink(t("auth.askResetText", { contact: typed }), WHATSAPP)}>{t("auth.askReset")}</a>;
   if (via) return (
-    <div role="status" className="card space-y-4 p-6"><h1 className="text-2xl">{t(via === "email" ? "auth.sentTitle" : "auth.forgotTitle")}</h1>
+    <Arrived className="card space-y-4 p-6"><h1 className="text-2xl">{t(via === "email" ? "auth.sentTitle" : "auth.forgotTitle")}</h1>
       <p dir="auto">{t(via === "email" ? "auth.sent" : !WHATSAPP ? "auth.byNobody" : contact.includes("@") ? "auth.byWhatsappEmail" : "auth.byWhatsapp", { contact: typed })}</p>{ask}
-      <button type="button" className="link block min-h-11" onClick={() => setVia(null)}>{t("auth.tryOther")}</button></div>
+      <button type="button" className="link block min-h-11" onClick={() => setVia(null)}>{t("auth.tryOther")}</button></Arrived>
   );
   return (
     <form onSubmit={send} className="card space-y-5 p-6"><h1 className="text-2xl">{t("auth.forgotTitle")}</h1><p>{t("auth.forgotIntro")}</p>
@@ -121,13 +121,14 @@ export function ReportForm({ mosqueId, back }: { mosqueId: string; back: string 
 type Identity = { nameEn: string; nameUr: string; address: string; pin: Point | null };
 function IdentityFields({ value, onChange }: { value: Identity; onChange: (v: Identity) => void }) {
   const { t, lang } = useLang();
-  const { all } = useMosques();
+  const { all, failed, retry } = useMosques();
   const near = value.pin && all ? all.map((l) => ({ l, d: metresBetween(value.pin!, l) })).filter((x) => x.d < 120).sort((a, b) => a.d - b.d).slice(0, 4) : [];
   return (
     <>
       <Field label={t("form.nameEn")}>{(a) => <input {...a} className="field" dir="ltr" maxLength={100} value={value.nameEn} onChange={(e) => onChange({ ...value, nameEn: e.target.value })} />}</Field>
       <Field label={t("form.nameUr")}>{(a) => <input {...a} className="field" dir="rtl" lang="ur" maxLength={100} value={value.nameUr} onChange={(e) => onChange({ ...value, nameUr: e.target.value })} />}</Field>
       <div><p className="mb-1 font-semibold">{t("form.pin")}</p><PinPicker value={value.pin} onChange={(pin) => onChange({ ...value, pin })} />
+        {value.pin && !all && failed && <p role="alert" className="mt-3">{t("home.loadError")} <button type="button" className="link" onClick={retry}>{t("home.retry")}</button></p>}
         {near.length > 0 && <div role="status" className="mt-3 rounded-lg bg-ochre-pale p-3"><p className="font-semibold">{t("add.nearbyWarn")}</p><ul>{near.map(({ l, d }) => <li key={l.slug}><Link className="link" target="_blank" href={`/m/${l.slug}`}>{lang === "ur" ? l.ur ?? l.en : l.en ?? l.ur}</Link> · {distanceText(t, d)}</li>)}</ul></div>}</div>
       <Field label={t("form.address")}>{(a) => <input {...a} className="field" dir="auto" maxLength={200} value={value.address} onChange={(e) => onChange({ ...value, address: e.target.value })} />}</Field>
     </>
@@ -163,6 +164,7 @@ export function AddForm() {
   if (done) return <Done text={t(mine ? "claim.done" : "add.done")} back="/" backText={t("nav.find")} />;
   return (
     <form onSubmit={send} className="card relative space-y-5 p-6">
+      <p className="text-soft">{t("add.need")}</p>
       <IdentityFields key={restored ? "ready" : "start"} value={v} onChange={setV} />
       <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold"><input type="checkbox" className="size-5 accent-cobalt" checked={mine} onChange={(e) => setMine(e.target.checked)} />{t("add.mine")}</label>
       {mine && <ClaimFields value={claim} onChange={setClaim} />}

@@ -5,7 +5,7 @@ import type { z } from "zod";
 import type { Db } from "@/db/connect";
 import { claims, confirmations, history, invites, memberships, mosques, sessions, suggestions, users, settings, type Mosque, type User } from "@/db/schema";
 import { changesSchema, cleanText, detailSchema, IDENTITY_KEYS, mentionsSect, normalizePhone, onlyChanged, stable, type MosqueChanges } from "@/lib/mosque-fields";
-import { hasTimes, type JamaatTimes, karachiDay, mergeTimes, SLOTS, timeProblems, type TimesPatch } from "@/lib/times";
+import { hasTimes, type JamaatTimes, KARACHI, karachiDay, mergeTimes, SLOTS, timeProblems, type TimesPatch } from "@/lib/times";
 import { placeOf } from "@/lib/places";
 import { limit } from "./accounts";
 import { hashToken, newToken } from "./crypto";
@@ -38,6 +38,12 @@ export const publicColumns = {
 const published = eq(mosques.status, "published");
 export type PublicMosque = Awaited<ReturnType<typeof listMosques>>[number];
 export const listMosques = (db: Db) => db.select(publicColumns).from(mosques).where(published).orderBy(asc(mosques.slug));
+/** What the home page opens with, so that something can be read before the whole list arrives: known times first, then the middle of the city. */
+export const firstMosques = (db: Db) => {
+  const x = sql`((${mosques.longitude} - ${KARACHI.lng}::float8) * ${Math.cos((KARACHI.lat * Math.PI) / 180)}::float8)`, y = sql`(${mosques.latitude} - ${KARACHI.lat}::float8)`;
+  return db.select(publicColumns).from(mosques).where(published)
+    .orderBy(sql`case when ${mosques.times} <> '{}'::jsonb then 0 else 1 end + case when ${mosques.isVerified} then 0 else 2 end`, sql`${x} * ${x} + ${y} * ${y}`).limit(30);
+};
 export const mosqueBySlug = async (db: Db, slug: string) =>
   (await db.select(publicColumns).from(mosques).where(and(eq(mosques.slug, slug), published)))[0] ?? null;
 export const mosquesInTown = (db: Db, town: string) =>

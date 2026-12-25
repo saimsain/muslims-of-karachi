@@ -1,26 +1,26 @@
 "use client";
-import { List, LocateFixed, Map as MapIcon, Search, X } from "lucide-react";
-import dynamic from "next/dynamic";
+import { Footprints, List, LocateFixed, Map as MapIcon, Search, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type ComponentType, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "@/i18n/client";
 import { distanceText, prayerName, timeText } from "@/i18n/format";
 import type { Key } from "@/i18n";
-import { FILTERS, type Filter, haystack, type Listing, matcher, mayHaveChanged, metresBetween, type Point } from "@/lib/listing";
+import { FILTERS, type Filter, haystack, type Listing, matcher, mayHaveChanged, metresBetween, namedMatcher, nearMatcher, type Point, type Reach, reach } from "@/lib/listing";
 import { cityNow, dayStarts, KARACHI } from "@/lib/times";
-import type { Bounds, Camera } from "./mosque-map";
+import { placeText } from "@/lib/urdu-places";
+import type { Bounds, Camera, MosqueMap } from "./mosque-map";
 import { NextLine } from "./next-line";
 import { useMosques } from "./use-mosques";
 import { useNow } from "./use-now";
 
-const MosqueMap = dynamic(() => import("./mosque-map").then((m) => m.MosqueMap), { ssr: false });
 const PAGE = 30;
-type Props = { initialNow: string; towns: { town: string; n: number }[]; total: number; initial: { q: string; town: string; filters: Filter[] } };
+/** `first` is the top of the plain list, sent with the page so there is something to read before the whole list arrives. */
+type Props = { first: Listing[]; initialNow: string; towns: { town: string; n: number }[]; total: number; initial: { q: string; town: string; filters: Filter[] } };
 
 /** How the page was left. Kept on its entry in the browser's history, so Back returns to the same place. */
-type Left = { q: string; town: string; filters: Filter[]; view: "list" | "map"; shown: number; scroll: number; bounds: Bounds | null; selected: string | null; me: Point | null; camera: Camera | null };
+type Left = { q: string; town: string; filters: Filter[]; catching?: boolean; view: "list" | "map"; shown: number; scroll: number; bounds: Bounds | null; selected: string | null; me: Point | null; camera: Camera | null };
 const leftBehind = () => (window.history.state as { explorer?: Left } | null)?.explorer;
-export function Explorer({ initialNow, towns, total, initial }: Props) {
+export function Explorer({ first, initialNow, towns, total, initial }: Props) {
   const { t, lang } = useLang();
   const now = useNow(initialNow);
   const { all, failed, retry } = useMosques();
@@ -28,6 +28,8 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
   const [town, setTown] = useState(initial.town);
   const [filters, setFilters] = useState<Filter[]>(initial.filters);
   const [me, setMe] = useState<Point | null>(null);
+  /** Showing only the jamaats that can still be reached from here. */
+  const [catching, setCatching] = useState(false);
   const [locating, setLocating] = useState<"idle" | "busy" | "denied">("idle");
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -35,6 +37,9 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
   const [view, setView] = useState<"list" | "map">("list");
   const [wide, setWide] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
+  const [MapView, setMapView] = useState<ComponentType<ComponentProps<typeof MosqueMap>> | null>(null);
+  const chosenCard = useRef<HTMLDivElement>(null);
+  const toCard = useRef(false);
   const [focus, setFocus] = useState<{ key: string; points: Point[]; zoom?: number } | null>(null);
   const cards = useRef<HTMLUListElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -53,7 +58,7 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
     setTown(towns.some((x) => x.town === place) ? place : "");
     setFilters(left?.filters ?? FILTERS.filter((f) => has.includes(f)));
     if (left) {
-      setView(left.view); setShown(left.shown); setBounds(left.bounds); setSelected(left.selected); setMe(left.me); setCamera(left.camera);
+      setView(left.view); setShown(left.shown); setBounds(left.bounds); setSelected(left.selected); setMe(left.me); setCatching(!!left.catching && !!left.me); setCamera(left.camera);
       scrollTo.current = left.scroll;
     }
     setReady(true);
@@ -68,7 +73,7 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
   }, [all, ready]);
   const remember = () => {
     const scroll = wide ? scroller.current?.scrollTop ?? 0 : window.scrollY;
-    const explorer: Left = { q, town, filters, view, shown, scroll, bounds, selected, me, camera };
+    const explorer: Left = { q, town, filters, catching, view, shown, scroll, bounds, selected, me, camera };
     window.history.replaceState({ ...window.history.state, explorer }, "");
   };
   useEffect(() => {
@@ -90,17 +95,31 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
 
   const hay = useMemo(() => new Map((all ?? []).map((l) => [l.slug, haystack(l)])), [all]);
   const nameOf = useCallback((l: Listing) => (lang === "ur" ? l.ur ?? l.en : l.en ?? l.ur) ?? "", [lang]);
-  const found = useMemo(() => {
-    const hit = matcher(query);
-    return (all ?? []).filter((l) => (!town || l.town === town) && filters.every((f) => (f === "times" ? !!l.times : l[f] === true)) && hit(hay.get(l.slug)!));
-  }, [all, town, filters, hay, query]);
+  const minute = Math.floor(now.getTime() / 60_000);
+  /** The jamaats within reach, worked out again each minute. */
+  const inReach = useMemo(() => {
+    if (!catching || !me) return null;
+    const at = new Date(minute * 60_000);
+    return new Map((all ?? []).flatMap((l): [string, Reach][] => { const r = l.times && reach(l, metresBetween(me, l), at); return r ? [[l.slug, r]] : []; }));
+  }, [all, catching, me, minute]);
+  const { named, close } = useMemo(() => {
+    const hit = matcher(query), exact = (all ?? []).filter((l) => hit(hay.get(l.slug)!));
+    if (exact.length || !all) return { named: exact, close: false };
+    // Nothing is spelled that way, so look for what is nearly spelled that way.
+    const near = nearMatcher(query), nearly = all.filter((l) => near(hay.get(l.slug)!));
+    return { named: nearly, close: nearly.length > 0 };
+  }, [all, hay, query]);
+  const found = useMemo(() => named.filter((l) => (!town || l.town === town) && filters.every((f) => (f === "times" ? !!l.times : l[f] === true)) && (!inReach || inReach.has(l.slug))), [named, town, filters, inReach]);
   const listed = useMemo(() => {
+    // What can be reached is the question then, not what the map happens to show.
+    if (inReach && me) return found.map((l) => ({ l, d: metresBetween(me, l), r: inReach.get(l.slug)! })).sort((a, b) => a.r.inMinutes + a.r.minutes - b.r.inMinutes - b.r.minutes || a.d - b.d);
     const seen = bounds ? found.filter((l) => l.lng >= bounds.w && l.lng <= bounds.e && l.lat >= bounds.s && l.lat <= bounds.n) : found;
     const from = me ?? (bounds ? { lat: (bounds.s + bounds.n) / 2, lng: (bounds.w + bounds.e) / 2 } : null);
     if (from) return seen.map((l) => ({ l, d: metresBetween(from, l) })).sort((a, b) => a.d - b.d);
-    const rank = (l: Listing) => (l.times ? 0 : 1) + (l.verified ? 0 : 2);
-    return seen.map((l) => ({ l, d: metresBetween(KARACHI, l) })).sort((a, b) => rank(a.l) - rank(b.l) || a.d - b.d);
-  }, [found, bounds, me]);
+    const byName = namedMatcher(query);
+    const rank = (l: Listing) => (l.times ? 0 : 1) + (l.verified ? 0 : 2) + (byName(l) ? 0 : 4);
+    return seen.map((l) => ({ l, d: metresBetween(KARACHI, l), r: rank(l) })).sort((a, b) => a.r - b.r || a.d - b.d);
+  }, [found, bounds, me, inReach, query]);
 
   const reset = () => { setShown(PAGE); setBounds(null); setSelected(null); };
   const jump = (points: Point[], key: string, zoom?: number) => setFocus({ key: `${key}:${Date.now()}`, points, zoom });
@@ -109,17 +128,17 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
     jump((all ?? []).filter((l) => !name || l.town === name), `town:${name}`);
   };
   const toggle = (f: Filter) => { setFilters((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f])); reset(); };
-  const locate = () => {
+  const locate = (toCatch: boolean) => {
     if (!navigator.geolocation) return setLocating("denied");
     setLocating("busy");
     navigator.geolocation.getCurrentPosition(({ coords }) => {
       const p = { lat: coords.latitude, lng: coords.longitude };
-      setLocating("idle"); setMe(p); setTown(""); reset(); jump([p], "me", 14.5);
+      setLocating("idle"); setMe(p); setTown(""); reset(); setCatching(toCatch); jump([p], "me", toCatch ? 12 : 14.5);
     }, () => setLocating("denied"), { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 });
   };
   const select = useCallback((id: string | null) => {
     setSelected(id);
-    if (id) requestAnimationFrame(() => cards.current?.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    if (id) requestAnimationFrame(() => cards.current?.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   }, []);
   const onMove = useCallback((b: Bounds, c: Camera) => { setBounds(b); setCamera(c); setShown(PAGE); setFocus(null); }, []);
   const onFail = useCallback(() => { setMapFailed(true); setView("list"); }, []);
@@ -129,13 +148,24 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
   const prayer = prayerName(t, city.slot);
   const chosen = selected ? found.find((l) => l.slug === selected) : undefined;
   // A chosen mosque is always on the list, even when it falls outside the first page.
-  const visible = listed.slice(0, shown);
+  const visible: { l: Listing; d: number }[] = listed.slice(0, shown);
   if (chosen && !visible.some((x) => x.l.slug === chosen.slug)) visible.unshift({ l: chosen, d: metresBetween(me ?? KARACHI, chosen) });
   const showMap = (wide || view === "map") && !mapFailed;
-  const filtered = !!(q || town || filters.length);
+  const filtered = !!(q || town || filters.length || catching);
+  // Until the whole list is here, the top of it. A search has to wait for the rest.
+  const early = !all && !filtered && !me ? first.map((l) => ({ l, d: metresBetween(KARACHI, l) })) : null;
+  const rows = early ?? visible;
   // On a phone the map and the list take turns, so the list has to say when the map is still limiting it.
-  const limited = !!bounds && listed.length < found.length;
+  const limited = !!bounds && !catching && listed.length < found.length;
   const showAll = () => { reset(); jump(found, "all"); };
+  useEffect(() => {
+    if (!showMap || MapView) return;
+    let gone = false;
+    import("./mosque-map").then((m) => { if (!gone) setMapView(() => m.MosqueMap); }).catch(() => { if (!gone) onFail(); });
+    return () => { gone = true; };
+  }, [showMap, MapView, onFail]);
+  // The button pressed in the list is hidden with it, so the focus goes to what it opened.
+  useEffect(() => { if (view === "map" && toCard.current) { toCard.current = false; chosenCard.current?.focus({ preventScroll: true }); } }, [view]);
 
   return (
     <div onClickCapture={(e) => { if ((e.target as Element).closest("a")) remember(); }} className="lg:grid lg:h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(24rem,31rem)_1fr]">
@@ -145,52 +175,59 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
           <p className="mt-1 text-soft">
             {city.slot === "asr" ? t("home.asrStarts", { time: timeText(t, starts.asr), hanafi: timeText(t, starts.asrHanafi) }) : t("home.starts", { time: timeText(t, city.startsAt) })}
           </p>
-          <div className="mt-4 flex gap-2">
-            <label className="relative grow">
+          <div className="mt-4 flex flex-wrap gap-2">
+            <label className="relative w-full">
               <span className="sr-only">{t("home.search")}</span>
               <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-soft" />
               <input className="field !ps-10" type="search" value={q} placeholder={t("home.search")} onChange={(e) => { setQ(e.target.value); reset(); }} />
             </label>
-            <button type="button" className="btn btn-main shrink-0 !px-3.5" onClick={locate} disabled={locating === "busy"}>
+            <button type="button" className={`btn grow !px-3.5 ${catching ? "btn-plain" : "btn-main"}`} onClick={() => locate(false)} disabled={locating === "busy"}>
               <LocateFixed aria-hidden className="size-5" />{t("home.near")}
+            </button>
+            <button type="button" aria-pressed={catching} className={`btn grow !px-3.5 ${catching ? "btn-main" : "btn-plain"}`} onClick={() => { if (catching) { setCatching(false); reset(); } else locate(true); }} disabled={locating === "busy"}>
+              <Footprints aria-hidden className="size-5" />{t("catch.on")}
             </button>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <label className="contents">
               <span className="sr-only">{t("home.town")}</span>
-              <select className="min-h-10 rounded-lg border border-[#b9c7d3] bg-paper px-2 text-sm" value={town} onChange={(e) => pickTown(e.target.value)}>
+              <select className="min-h-11 rounded-lg border border-edge bg-paper px-2 text-sm" value={town} onChange={(e) => pickTown(e.target.value)}>
                 <option value="">{t("home.allTowns")}</option>
-                {towns.map((x) => <option key={x.town} value={x.town}>{x.town} ({x.n})</option>)}
+                {towns.map((x) => <option key={x.town} value={x.town}>{placeText(lang, x.town)} ({x.n})</option>)}
               </select>
             </label>
             {FILTERS.map((f) => (
               <button key={f} type="button" aria-pressed={filters.includes(f)} onClick={() => toggle(f)}
-                className={`min-h-10 rounded-lg border px-3 text-sm transition-colors ${filters.includes(f) ? "border-cobalt bg-cobalt text-white" : "border-[#b9c7d3] bg-paper hover:border-cobalt"}`}>
+                className={`min-h-11 rounded-lg border px-3 text-sm transition-colors ${filters.includes(f) ? "border-cobalt bg-cobalt text-white" : "border-edge bg-paper hover:border-cobalt"}`}>
                 {t(`filter.${f}` as Key)}
               </button>
             ))}
           </div>
           <p className="mt-3 text-sm text-soft" role="status">
             {locating === "busy" ? t("home.locating") : locating === "denied" ? <span className="text-brick">{t("home.noLocation")}</span> : (
-              <>{all ? (listed.length === 1 ? t("home.countOne") : t("home.count", { n: listed.length.toLocaleString("en") })) : t("home.count", { n: total.toLocaleString("en") })}
-                {limited && ` ${t("home.inView")}`}{me && ` · ${t("home.nearOn")}`}</>
+              !all && !early ? !failed && t("home.loading") : <>{all ? (listed.length === 1 ? t("home.countOne") : t("home.count", { n: listed.length.toLocaleString("en") })) : t("home.count", { n: total.toLocaleString("en") })}
+                {limited && ` ${t("home.inView")}`}{me && !catching && ` · ${t("home.nearOn")}`}</>
             )}
-            {limited && <button type="button" className="link ms-2 min-h-8" onClick={showAll}>{t("home.showAll")}</button>}
-            {filtered && <button type="button" className="link ms-2 inline-flex items-center gap-1" onClick={() => { setQ(""); setFilters([]); pickTown(""); }}><X aria-hidden className="size-3.5" />{t("home.clear")}</button>}
+            {limited && <button type="button" className="link tap ms-2" onClick={showAll}>{t("home.showAll")}</button>}
+            {filtered && <button type="button" className="link tap ms-2 gap-1" onClick={() => { setQ(""); setFilters([]); setCatching(false); pickTown(""); }}><X aria-hidden className="size-3.5" />{t("home.clear")}</button>}
           </p>
-          {mapFailed && <p className="mt-2 text-sm">{t("home.mapError")} <button type="button" className="link" onClick={() => setMapFailed(false)}>{t("home.retry")}</button></p>}
+          {catching && <p className="text-sm text-soft">{t("catch.help")}</p>}
+          {close && !!listed.length && <p className="mt-1 text-sm font-semibold">{t("home.close")}</p>}
+          {mapFailed && <p className="mt-2 text-sm">{t("home.mapError")} <button type="button" className="link tap" onClick={() => { setMapFailed(false); if (!wide) setView("map"); }}>{t("home.retry")}</button></p>}
         </div>
         <div ref={scroller} className="min-h-0 grow pb-24 lg:overflow-y-auto lg:pb-4">
           {failed ? (
-            <div className="p-6"><p>{t("home.loadError")}</p><button type="button" className="btn btn-plain mt-3" onClick={retry}>{t("home.retry")}</button></div>
-          ) : !all ? <p className="p-6 text-soft">{t("home.loading")}</p> : !visible.length && limited ? (
+            <div role="alert" className="p-6"><p>{t("home.loadError")}</p><button type="button" className="btn btn-plain mt-3" onClick={retry}>{t("home.retry")}</button></div>
+          ) : !all && !early ? <p className="p-6 text-soft">{t("home.loading")}</p> : !rows.length && catching ? (
+            <div className="p-6"><p className="font-semibold">{t("catch.none")}</p><p className="mt-1 text-soft">{t("catch.noneHelp", { n: (all ?? []).filter((l) => l.times).length })}</p><button type="button" className="btn btn-plain mt-4" onClick={() => { setCatching(false); reset(); if (me) jump([me], "me", 14.5); }}>{t("catch.near")}</button></div>
+          ) : !rows.length && limited ? (
             <div className="p-6"><p className="font-semibold">{t("home.noneHere")}</p><button type="button" className="btn btn-plain mt-4" onClick={showAll}>{t("home.showAll")}</button></div>
-          ) : !visible.length ? (
+          ) : !rows.length ? (
             <div className="p-6"><p className="font-semibold">{t("home.none")}</p><p className="mt-1 text-soft">{t("home.noneHelp")}</p><Link href="/add" className="btn btn-plain mt-4">{t("nav.add")}</Link></div>
           ) : (
             <>
               <ul ref={cards} className="divide-y divide-line">
-                {visible.map(({ l, d }) => {
+                {rows.map(({ l, d }) => {
                   const useUr = lang === "ur" ? !!l.ur : !l.en;
                   return (
                     <li key={l.slug} data-id={l.slug} className={`flex items-center gap-2 ${selected === l.slug ? "bg-ochre-pale" : "bg-paper hover:bg-[#f8fbfc]"}`}>
@@ -199,12 +236,12 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
                           <span className="text-[1.08rem] font-semibold" lang={useUr ? "ur" : "en"} dir="auto">{useUr ? l.ur : l.en}</span>
                           {me && <span className="shrink-0 text-sm text-soft">{distanceText(t, d)}</span>}
                         </span>
-                        <span className="block text-sm text-soft">{[l.area, l.town !== l.area && l.town].filter(Boolean).join(", ")}</span>
-                        <span className="mt-0.5 block text-[.95rem]"><NextLine times={l.times} jumuah={l.jumuah} now={now} old={mayHaveChanged(l, now)} /></span>
+                        <span className="block text-sm text-soft">{placeText(lang, l.area, l.town)}</span>
+                        <span className="mt-0.5 block text-[.95rem]"><NextLine times={l.times} jumuah={l.jumuah} now={now} old={mayHaveChanged(l, now)} metres={me ? d : undefined} /></span>
                       </Link>
                       {!mapFailed && (
                         <button type="button" className="me-2 grid size-11 shrink-0 place-items-center rounded-lg text-soft hover:bg-glaze hover:text-cobalt" aria-label={`${t("card.locate")}: ${nameOf(l)}`}
-                          onClick={() => { setSelected(l.slug); setView("map"); jump([l], l.slug, 16); }}><MapIcon aria-hidden className="size-5" /></button>
+                          onClick={() => { setSelected(l.slug); toCard.current = !wide; setView("map"); jump([l], l.slug, 16); }}><MapIcon aria-hidden className="size-5" /></button>
                       )}
                     </li>
                   );
@@ -216,12 +253,13 @@ export function Explorer({ initialNow, towns, total, initial }: Props) {
         </div>
       </section>
       <section aria-label={t("home.map")} className={`relative ${showMap && !wide ? "h-[calc(100dvh-4rem)]" : ""} ${showMap ? "" : "hidden"}`}>
-        {showMap && all && <MosqueMap items={found} selected={selected} me={me} focus={focus} start={camera} label={t("home.map")} nameOf={nameOf} onSelect={select} onMove={onMove} onFail={onFail} />}
+        {showMap && !(MapView && all) && <p className="absolute inset-x-0 top-1/3 text-center text-soft">{t("home.mapLoading")}</p>}
+        {showMap && all && MapView && <MapView key={lang} items={found} selected={selected} me={me} focus={focus} start={camera} label={t("home.map")} nameOf={nameOf} onSelect={select} onMove={onMove} onFail={onFail} />}
         {chosen && (
-          <div className="card absolute inset-x-3 bottom-28 z-10 p-4 shadow-lg lg:inset-x-auto lg:bottom-6 lg:start-6 lg:w-80">
+          <div ref={chosenCard} tabIndex={-1} className="card absolute inset-x-3 bottom-28 z-10 p-4 shadow-lg lg:inset-x-auto lg:bottom-6 lg:start-6 lg:w-80">
             <p className="text-lg font-semibold" dir="auto">{nameOf(chosen)}</p>
-            <p className="text-sm text-soft">{chosen.area ?? chosen.town}</p>
-            <p className="mt-1"><NextLine times={chosen.times} jumuah={chosen.jumuah} now={now} old={mayHaveChanged(chosen, now)} /></p>
+            <p className="text-sm text-soft">{placeText(lang, chosen.area ?? chosen.town)}</p>
+            <p className="mt-1"><NextLine times={chosen.times} jumuah={chosen.jumuah} now={now} old={mayHaveChanged(chosen, now)} metres={me ? metresBetween(me, chosen) : undefined} /></p>
             <Link href={`/m/${chosen.slug}`} className="btn btn-main mt-3 w-full">{t("card.view")}</Link>
           </div>
         )}

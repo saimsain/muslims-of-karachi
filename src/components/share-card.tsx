@@ -32,7 +32,7 @@ async function draw(d: CardData): Promise<Blob | null> {
   const names = [d.nameUr, d.nameEn].filter((n): n is string => !!n);
   if (names.length === 2) { write(names[0]!, W / 2, 130, 66, "#fff", { weight: 700 }); write(names[1]!, W / 2, 245, 48, "#fff", { weight: 650 }); }
   else write(names[0] ?? "", W / 2, 185, 66, "#fff", { weight: 700 });
-  write(d.place, W / 2, 305, 34, "#c5d3f2", { weight: 500 });
+  write(d.place, W / 2, 305, 34, "#d3def6", { weight: 500 });
   c.fillStyle = OCHRE; c.fillRect(W / 2 - 60, 340, 120, 6);
   write(d.heading, W / 2, 412, 38, "#fff");
   d.faces.forEach((f, i) => {
@@ -51,7 +51,7 @@ async function draw(d: CardData): Promise<Blob | null> {
       c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sin(a) * r * len, y - Math.cos(a) * r * len); c.lineWidth = w; c.strokeStyle = INK; c.stroke();
     }
     write(f.ur, x + 72, y + 158, 36, "#fff", { max: 130, ur: true }); write(f.en, x - 62, y + 154, 34, "#fff", { max: 150 });
-    write(f.text, x, y + 214, 46, f.minutes === null ? "#c5d3f2" : OCHRE, { weight: 700, max: 320 });
+    write(f.text, x, y + 214, 46, f.minutes === null ? "#d3def6" : OCHRE, { weight: 700, max: 320 });
   });
   c.fillStyle = "#fff"; c.fillRect(0, H - 160, W, 160);
   write(d.asOf, W / 2, H - 96, 32, INK);

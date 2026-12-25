@@ -1,8 +1,11 @@
 import type { Map as MapLibre, MapOptions } from "maplibre-gl";
+import type { T } from "@/i18n";
 import { KARACHI } from "@/lib/times";
 
 export const MAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
 export const KARACHI_BOUNDS: [[number, number], [number, number]] = [[66.4, 24.5], [67.95, 25.75]];
+/** The map's own buttons, in the reader's language. */
+export const mapWords = (t: T) => ({ "Map.Title": t("home.map"), "NavigationControl.ZoomIn": t("map.zoomIn"), "NavigationControl.ZoomOut": t("map.zoomOut"), "AttributionControl.ToggleAttribution": t("map.credits") });
 /** Loaded only when a map is shown: it is the largest script on the site. */
 export async function createMap(container: HTMLElement, options: Partial<MapOptions>, onFail: () => void): Promise<{ map: MapLibre; lib: typeof import("maplibre-gl") }> {
   const lib = await import("maplibre-gl");

@@ -5,6 +5,7 @@ import { useDeferredValue, useMemo, useState, useTransition } from "react";
 import type { Key } from "@/i18n";
 import { useLang } from "@/i18n/client";
 import { haystack, type Listing, matcher } from "@/lib/listing";
+import { placeText } from "@/lib/urdu-places";
 import { waLink } from "@/lib/site";
 import { createInvite } from "@/server/actions";
 import { attempt } from "./attempt";
@@ -52,7 +53,7 @@ export function InviteMaker({ mosqueId, slug }: { mosqueId: string; slug: string
         ? <p role="alert">{t("home.loadError")} <button type="button" className="link" onClick={retry}>{t("home.retry")}</button></p>
         : <p role="status" className="text-soft">{t("home.loading")}</p>)}
       {all && typed.length >= 2 && (hits.length > 0 || typed.length >= 3) && <ul className="card divide-y divide-line overflow-hidden">
-        {hits.map((l) => <li key={l.slug}><button type="button" disabled={busy || l.verified} className={option} onClick={() => make({ slug: l.slug }, nameOf(l))}><b className="font-semibold" dir="auto">{nameOf(l)}</b><span className="text-sm text-soft">{[l.area, l.town].filter(Boolean).join(", ")}{l.verified && ` · ${t("dash.inviteTaken")}`}</span></button></li>)}
+        {hits.map((l) => <li key={l.slug}><button type="button" disabled={busy || l.verified} className={option} onClick={() => make({ slug: l.slug }, nameOf(l))}><b className="font-semibold" dir="auto">{nameOf(l)}</b><span className="text-sm text-soft">{placeText(lang, l.area, l.town)}{l.verified && ` · ${t("dash.inviteTaken")}`}</span></button></li>)}
         {typed.length >= 3 && <li><button type="button" disabled={busy} className={`${option} text-cobalt`} onClick={() => { if (window.confirm(t("dash.inviteNewSure", { name: typed }))) make({ newName: typed }, typed); }}>{t("dash.inviteNew", { name: typed })}</button></li>}
       </ul>}
       <Problem err={err} />

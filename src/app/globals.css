@@ -8,17 +8,22 @@
   --color-ink: #13203a;
   --color-soft: #51607a;
   --color-line: #d5dfe6;
+  --color-edge: #74869a;
+  --color-mist: #d3def6;
   --color-cobalt: #1c3f94;
   --color-cobalt-deep: #142c69;
-  --color-turquoise: #0d7f86;
+  --color-turquoise: #0b747b;
+  --color-turquoise-deep: #0a5d62;
   --color-turquoise-pale: #daf0f0;
   --color-ochre: #f0b429;
   --color-ochre-pale: #fdf3d7;
   --color-brick: #a8321f;
   --color-brick-pale: #fbe9e5;
-  --font-sans: var(--font-anek), var(--font-nastaliq), system-ui, sans-serif;
+  --font-sans: var(--font-anek), "Anek Stand-in", var(--font-nastaliq), system-ui, sans-serif;
   --radius-card: 10px;
 }
+/* Arial cut to the shape of Anek Latin, so nothing jumps when the real font arrives. Latin only: Arial also has Arabic letters, which would take over the Urdu. */
+@font-face { font-family: "Anek Stand-in"; src: local("Arial"); ascent-override: 95.76%; descent-override: 21.28%; line-gap-override: 0%; size-adjust: 93.99%; unicode-range: U+0-24F, U+2000-206F; }
 @layer base {
   html { color-scheme: light; -webkit-text-size-adjust: 100%; }
   body { background: var(--color-glaze); color: var(--color-ink); font-family: var(--font-sans); line-height: 1.5; }
@@ -27,7 +32,8 @@
   :focus-visible { outline: 3px solid var(--color-cobalt-deep); outline-offset: 2px; box-shadow: 0 0 0 7px var(--color-ochre); border-radius: 4px; }
   button, [type="button"], [type="submit"], summary { cursor: pointer; }
   /* Nastaliq hangs deep below the line, so Urdu needs more room between lines. */
-  :lang(ur) { font-family: var(--font-nastaliq), var(--font-anek), serif; }
+  /* Latin letters and all numbers stay in Anek; only the Urdu letters come from Nastaliq. */
+  :lang(ur) { font-family: var(--font-anek), "Anek Stand-in", var(--font-nastaliq), serif; }
   html:lang(ur) body { line-height: 2.15; }
   html:lang(ur) :is(h1, h2, h3) { line-height: 1.9; font-weight: 600; }
   span:lang(ur), p:lang(ur) { line-height: 2; }
@@ -37,7 +43,7 @@
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .4rem 1.05rem; border-radius: 8px; font-weight: 600; text-align: center; line-height: 1.3; transition: background-color .15s, border-color .15s; }
   .btn-main { background: var(--color-cobalt); color: #fff; }
   .btn-main:hover { background: var(--color-cobalt-deep); }
-  .btn-plain { background: var(--color-paper); color: var(--color-ink); border: 1px solid #b9c7d3; }
+  .btn-plain { background: var(--color-paper); color: var(--color-ink); border: 1px solid var(--color-edge); }
   .btn-plain:hover { border-color: var(--color-cobalt); color: var(--color-cobalt); }
   .btn-danger { background: var(--color-paper); color: var(--color-brick); border: 1px solid #dcb3aa; }
   .btn-danger:hover { background: var(--color-brick-pale); }
@@ -45,11 +51,19 @@
   html:lang(ur) .btn { line-height: 1.9; }
   .link { color: var(--color-cobalt); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .link:hover { text-decoration-thickness: 2px; }
-  .field { width: 100%; min-height: 46px; padding: .5rem .8rem; background: var(--color-paper); border: 1px solid #a9b9c8; border-radius: 8px; font-size: 1rem; }
+  /* A link standing on its own, tall enough for a thumb. */
+  .tap { display: inline-flex; min-height: 44px; align-items: center; }
+  .field { width: 100%; min-height: 46px; padding: .5rem .8rem; background: var(--color-paper); border: 1px solid var(--color-edge); border-radius: 8px; font-size: 1rem; }
+  .field::placeholder { color: var(--color-soft); opacity: 1; }
   .field:focus { outline: 2px solid var(--color-cobalt-deep); outline-offset: 0; box-shadow: 0 0 0 5px var(--color-ochre); border-color: var(--color-cobalt); }
   .card { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-card); }
   .page { width: 100%; max-width: 68rem; margin-inline: auto; padding-inline: 1rem; }
 }
+/* Outside the layers on purpose: the text-size utilities set a line height of their own, too tight for Nastaliq. */
+html:lang(ur) :is(h1, h2, h3) { line-height: 1.9; }
+html:lang(ur) :is(.text-xs, .text-sm, .text-lg, .text-xl):not(h1, h2, h3, .num, .btn, .poster *) { line-height: 2; }
+/* Moved to by script, so a screen reader reads it out. It is not a control, so it needs no ring. */
+[tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
 /* The notice board poster. Every size is a share of its width, so the screen shows exactly what an A4 sheet will. */
 .poster { container-type: inline-size; aspect-ratio: 210 / 297; overflow: hidden; background: #fff; color: var(--color-ink); border: 1px solid var(--color-line); text-align: center; display: flex; flex-direction: column; align-items: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .poster p { overflow-wrap: anywhere; flex-shrink: 0; }
