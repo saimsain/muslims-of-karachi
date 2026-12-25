@@ -17,17 +17,25 @@ const PAGE = 30;
 /** `first` is the top of the plain list, sent with the page so there is something to read before the whole list arrives. */
 type Props = { first: Listing[]; initialNow: string; towns: { town: string; n: number }[]; total: number; initial: { q: string; town: string; filters: Filter[] } };
 
+/** Where the visitor is, and when that was found out. */
+type Here = Point & { at: number };
+/** How long a position is good for saying "leave now". People move. */
+const POSITION_MS = 5 * 60_000;
+const whereAmI = () => new Promise<Here>((found, lost) => navigator.geolocation
+  ? navigator.geolocation.getCurrentPosition(({ coords }) => found({ lat: coords.latitude, lng: coords.longitude, at: Date.now() }), lost, { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 })
+  : lost(new Error("no geolocation")));
+
 /** How the page was left. Kept on its entry in the browser's history, so Back returns to the same place. */
-type Left = { q: string; town: string; filters: Filter[]; catching?: boolean; view: "list" | "map"; shown: number; scroll: number; bounds: Bounds | null; selected: string | null; me: Point | null; camera: Camera | null };
+type Left = { q: string; town: string; filters: Filter[]; catching?: boolean; view: "list" | "map"; shown: number; scroll: number; bounds: Bounds | null; selected: string | null; me: Here | null; camera: Camera | null };
 const leftBehind = () => (window.history.state as { explorer?: Left } | null)?.explorer;
 export function Explorer({ first, initialNow, towns, total, initial }: Props) {
   const { t, lang } = useLang();
   const now = useNow(initialNow);
-  const { all, failed, retry } = useMosques();
+  const { all, failed, old, retry } = useMosques();
   const [q, setQ] = useState(initial.q);
   const [town, setTown] = useState(initial.town);
   const [filters, setFilters] = useState<Filter[]>(initial.filters);
-  const [me, setMe] = useState<Point | null>(null);
+  const [me, setMe] = useState<Here | null>(null);
   /** Showing only the jamaats that can still be reached from here. */
   const [catching, setCatching] = useState(false);
   const [locating, setLocating] = useState<"idle" | "busy" | "denied">("idle");
@@ -40,7 +48,7 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
   const [MapView, setMapView] = useState<ComponentType<ComponentProps<typeof MosqueMap>> | null>(null);
   const chosenCard = useRef<HTMLDivElement>(null);
   const toCard = useRef(false);
-  const [focus, setFocus] = useState<{ key: string; points: Point[]; zoom?: number } | null>(null);
+  const [focus, setFocus] = useState<{ key: string; points: Point[]; zoom?: number; exact?: boolean } | null>(null);
   const cards = useRef<HTMLUListElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [camera, setCamera] = useState<Camera | null>(null);
@@ -90,11 +98,23 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
     if (query) p.set("q", query);
     if (town) p.set("town", town);
     if (filters.length) p.set("has", filters.join(","));
-    window.history.replaceState(window.history.state, "", p.size ? `/?${p}` : "/");
-  }, [ready, query, town, filters, lang]); // Next puts its own address back when the language changes.
+    // What Back would return to has to keep up as well, or a search changed since then comes back.
+    const left = leftBehind(), state = left ? { ...window.history.state, explorer: { ...left, q: query, town, filters, catching, me, view, bounds, selected } } : window.history.state;
+    const address = p.size ? `/?${p}` : "/";
+    if (left || address !== window.location.pathname + window.location.search) window.history.replaceState(state, "", address);
+  }, [ready, query, town, filters, catching, me, view, bounds, selected, lang]); // Next puts its own address back when the language changes.
 
   const hay = useMemo(() => new Map((all ?? []).map((l) => [l.slug, haystack(l)])), [all]);
   const nameOf = useCallback((l: Listing) => (lang === "ur" ? l.ur ?? l.en : l.en ?? l.ur) ?? "", [lang]);
+  /** Whether the position is recent enough to give advice from. */
+  const sure = !!me && now.getTime() - me.at < POSITION_MS;
+  const asking = useRef(false);
+  // While showing what can be reached, an old position is looked up again as soon as somebody is looking.
+  useEffect(() => {
+    if (!ready || !catching || sure || asking.current || document.visibilityState !== "visible") return;
+    asking.current = true;
+    whereAmI().then(setMe, () => { setCatching(false); setLocating("denied"); }).finally(() => { asking.current = false; });
+  }, [ready, catching, sure, now]);
   const minute = Math.floor(now.getTime() / 60_000);
   /** The jamaats within reach, worked out again each minute. */
   const inReach = useMemo(() => {
@@ -121,20 +141,18 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
     return seen.map((l) => ({ l, d: metresBetween(KARACHI, l), r: rank(l) })).sort((a, b) => a.r - b.r || a.d - b.d);
   }, [found, bounds, me, inReach, query]);
 
-  const reset = () => { setShown(PAGE); setBounds(null); setSelected(null); };
-  const jump = (points: Point[], key: string, zoom?: number) => setFocus({ key: `${key}:${Date.now()}`, points, zoom });
+  const reset = () => { setShown(PAGE); setBounds(null); setSelected(null); setLocating((x) => (x === "denied" ? "idle" : x)); };
+  const jump = (points: Point[], key: string, zoom?: number, exact?: boolean) => setFocus({ key: `${key}:${Date.now()}`, points, zoom, exact });
   const pickTown = (name: string) => {
     setTown(name); reset();
     jump((all ?? []).filter((l) => !name || l.town === name), `town:${name}`);
   };
   const toggle = (f: Filter) => { setFilters((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f])); reset(); };
   const locate = (toCatch: boolean) => {
-    if (!navigator.geolocation) return setLocating("denied");
     setLocating("busy");
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      const p = { lat: coords.latitude, lng: coords.longitude };
-      setLocating("idle"); setMe(p); setTown(""); reset(); setCatching(toCatch); jump([p], "me", toCatch ? 12 : 14.5);
-    }, () => setLocating("denied"), { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 });
+    whereAmI().then((p) => {
+      setLocating("idle"); setMe(p); setTown(""); reset(); setCatching(toCatch); jump([p], "me", toCatch ? 12 : 14.5, toCatch);
+    }, () => setLocating("denied"));
   };
   const select = useCallback((id: string | null) => {
     setSelected(id);
@@ -146,7 +164,9 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
   const city = cityNow(now);
   const starts = dayStarts(now);
   const prayer = prayerName(t, city.slot);
-  const chosen = selected ? found.find((l) => l.slug === selected) : undefined;
+  // Looked up in the whole list: its jamaat may slip out of reach while somebody is reading its card.
+  const chosen = useMemo(() => (selected ? all?.find((l) => l.slug === selected) : undefined), [all, selected]);
+  const pins = useMemo(() => (chosen && !found.includes(chosen) ? [...found, chosen] : found), [chosen, found]);
   // A chosen mosque is always on the list, even when it falls outside the first page.
   const visible: { l: Listing; d: number }[] = listed.slice(0, shown);
   if (chosen && !visible.some((x) => x.l.slug === chosen.slug)) visible.unshift({ l: chosen, d: metresBetween(me ?? KARACHI, chosen) });
@@ -204,7 +224,8 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
             ))}
           </div>
           <p className="mt-3 text-sm text-soft" role="status">
-            {locating === "busy" ? t("home.locating") : locating === "denied" ? <span className="text-brick">{t("home.noLocation")}</span> : (
+            {locating === "denied" && <span className="block text-brick">{t("home.noLocation")}</span>}
+            {locating === "busy" || (catching && !sure) ? t("home.locating") : (
               !all && !early ? !failed && t("home.loading") : <>{all ? (listed.length === 1 ? t("home.countOne") : t("home.count", { n: listed.length.toLocaleString("en") })) : t("home.count", { n: total.toLocaleString("en") })}
                 {limited && ` ${t("home.inView")}`}{me && !catching && ` · ${t("home.nearOn")}`}</>
             )}
@@ -216,9 +237,10 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
           {mapFailed && <p className="mt-2 text-sm">{t("home.mapError")} <button type="button" className="link tap" onClick={() => { setMapFailed(false); if (!wide) setView("map"); }}>{t("home.retry")}</button></p>}
         </div>
         <div ref={scroller} className="min-h-0 grow pb-24 lg:overflow-y-auto lg:pb-4">
-          {failed ? (
-            <div role="alert" className="p-6"><p>{t("home.loadError")}</p><button type="button" className="btn btn-plain mt-3" onClick={retry}>{t("home.retry")}</button></div>
-          ) : !all && !early ? <p className="p-6 text-soft">{t("home.loading")}</p> : !rows.length && catching ? (
+          {(failed || old) && <div role="alert" className={rows.length ? "border-b border-line px-4 py-3 text-sm" : "p-6"}><p>{t(old ? "home.oldList" : "home.loadError")}</p><button type="button" className={rows.length ? "link tap" : "btn btn-plain mt-3"} onClick={retry}>{t("home.retry")}</button></div>}
+          {failed && !early ? null : !all && !early ? <p className="p-6 text-soft">{t("home.loading")}</p> : !rows.length && !!inReach?.size ? (
+            <div className="p-6"><p className="font-semibold">{t("catch.noMatch")}</p><button type="button" className="btn btn-plain mt-4" onClick={() => { setQ(""); setFilters([]); setTown(""); reset(); }}>{t("catch.clear")}</button></div>
+          ) : !rows.length && catching ? (
             <div className="p-6"><p className="font-semibold">{t("catch.none")}</p><p className="mt-1 text-soft">{t("catch.noneHelp", { n: (all ?? []).filter((l) => l.times).length })}</p><button type="button" className="btn btn-plain mt-4" onClick={() => { setCatching(false); reset(); if (me) jump([me], "me", 14.5); }}>{t("catch.near")}</button></div>
           ) : !rows.length && limited ? (
             <div className="p-6"><p className="font-semibold">{t("home.noneHere")}</p><button type="button" className="btn btn-plain mt-4" onClick={showAll}>{t("home.showAll")}</button></div>
@@ -237,7 +259,7 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
                           {me && <span className="shrink-0 text-sm text-soft">{distanceText(t, d)}</span>}
                         </span>
                         <span className="block text-sm text-soft">{placeText(lang, l.area, l.town)}</span>
-                        <span className="mt-0.5 block text-[.95rem]"><NextLine times={l.times} jumuah={l.jumuah} now={now} old={mayHaveChanged(l, now)} metres={me ? d : undefined} /></span>
+                        <span className="mt-0.5 block text-[.95rem]"><NextLine times={l.times} jumuah={l.jumuah} now={now} old={mayHaveChanged(l, now)} metres={me && sure ? d : undefined} /></span>
                       </Link>
                       {!mapFailed && (
                         <button type="button" className="me-2 grid size-11 shrink-0 place-items-center rounded-lg text-soft hover:bg-glaze hover:text-cobalt" aria-label={`${t("card.locate")}: ${nameOf(l)}`}
@@ -253,13 +275,15 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
         </div>
       </section>
       <section aria-label={t("home.map")} className={`relative ${showMap && !wide ? "h-[calc(100dvh-4rem)]" : ""} ${showMap ? "" : "hidden"}`}>
-        {showMap && !(MapView && all) && <p className="absolute inset-x-0 top-1/3 text-center text-soft">{t("home.mapLoading")}</p>}
-        {showMap && all && MapView && <MapView key={lang} items={found} selected={selected} me={me} focus={focus} start={camera} label={t("home.map")} nameOf={nameOf} onSelect={select} onMove={onMove} onFail={onFail} />}
+        {showMap && !(MapView && all) && (!failed ? <p className="absolute inset-x-0 top-1/3 text-center text-soft">{t("home.mapLoading")}</p>
+          // Side by side, the list already says so.
+          : !wide && <div role="alert" className="absolute inset-x-0 top-1/3 px-6 text-center"><p>{t("home.loadError")}</p><button type="button" className="btn btn-plain mt-3" onClick={retry}>{t("home.retry")}</button></div>)}
+        {showMap && all && MapView && <MapView key={lang} items={pins} selected={selected} me={me} focus={focus} start={camera} label={t("home.map")} nameOf={nameOf} onSelect={select} onMove={onMove} onFail={onFail} />}
         {chosen && (
           <div ref={chosenCard} tabIndex={-1} className="card absolute inset-x-3 bottom-28 z-10 p-4 shadow-lg lg:inset-x-auto lg:bottom-6 lg:start-6 lg:w-80">
             <p className="text-lg font-semibold" dir="auto">{nameOf(chosen)}</p>
             <p className="text-sm text-soft">{placeText(lang, chosen.area ?? chosen.town)}</p>
-            <p className="mt-1"><NextLine times={chosen.times} jumuah={chosen.jumuah} now={now} old={mayHaveChanged(chosen, now)} metres={me ? metresBetween(me, chosen) : undefined} /></p>
+            <p className="mt-1"><NextLine times={chosen.times} jumuah={chosen.jumuah} now={now} old={mayHaveChanged(chosen, now)} metres={me && sure ? metresBetween(me, chosen) : undefined} /></p>
             <Link href={`/m/${chosen.slug}`} className="btn btn-main mt-3 w-full">{t("card.view")}</Link>
           </div>
         )}

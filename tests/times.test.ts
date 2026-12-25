@@ -104,6 +104,9 @@ describe("catching the next jamaat", () => {
   it("walks when it is near and rides when it is not", () => {
     expect(travel(300)).toEqual({ minutes: 5, walk: true });
     expect(travel(5000)).toEqual({ minutes: 25, walk: false });
+    // Going farther never takes less time, or a near mosque is called too late while one behind it is not.
+    const all = Array.from({ length: 400 }, (_, i) => travel(i * 25).minutes);
+    expect(all).toEqual([...all].sort((a, b) => a - b));
   });
   it("says whether there is time to spare", () => {
     expect(reach(mosque, 300, at(`${THU}T13:00:00`))).toMatchObject({ slot: "dhuhr", easy: true, minutes: 5 });

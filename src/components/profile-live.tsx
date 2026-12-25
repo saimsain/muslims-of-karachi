@@ -37,7 +37,7 @@ export function ClockBoard({ times, holdsJumuah, initialNow }: P) {
       ? [jumuah[0]!.talk && t("m.talk", { time: timeText(t, parseClock(jumuah[0]!.talk)!) }), ...jumuah.slice(1).map((j) => timeText(t, parseClock(j.jamaat)!))].filter(Boolean).join(" · ") : undefined,
   });
   return (
-    <ul className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-x-2 gap-y-6 rounded-[14px] bg-cobalt px-3 py-6 text-center text-white sm:grid-cols-6 sm:px-5">
+    <ul className="grid grid-cols-2 min-[20rem]:grid-cols-3 gap-x-2 gap-y-6 rounded-[14px] bg-cobalt px-3 py-6 text-center text-white sm:grid-cols-6 sm:px-5">
       {faces.map(({ slot, at, sub }) => {
         const isNext = next.slot === slot && next.at !== null;
         return (

@@ -19,7 +19,7 @@ export async function Header() {
   return (
     <header className="relative z-30 min-h-16 border-b border-line bg-paper print:hidden">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:bg-paper focus:p-3">{t("nav.skip")}</a>
-      <div className="flex min-h-16 items-center justify-between gap-2 px-4">
+      <div className="flex min-h-[calc(4rem-1px)] items-center justify-between gap-2 px-4">
         <Link href="/" className="flex min-h-11 min-w-0 items-center gap-2.5 text-lg font-bold leading-tight text-cobalt-deep"><Logo />{t("site.name")}</Link>
         <nav className="flex shrink-0 items-center">
           <div className="hidden items-center md:flex">{links}</div>

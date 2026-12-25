@@ -48,6 +48,23 @@ test("catch a jamaat shows only what can still be reached", async ({ browser }) 
   await expect(page.locator("main li")).toHaveCount(2);
   await expect(row("Near Masjid")).toContainText(/Easy to make · \d min walk/);
   await expect(row("Hurry Masjid")).toContainText("Leave now");
+  // A search that leaves none of them is not the same as there being none.
+  await page.getByRole("searchbox").fill("silent");
+  await expect(page.getByText("none of them match your search or filters")).toBeVisible();
+  await page.getByRole("button", { name: "Show all I can reach" }).click();
+  await expect(page.locator("main li")).toHaveCount(2);
+  // Six minutes later the visitor is somewhere else, so the old position is not trusted.
+  const look = (time: string) => page.clock.setFixedTime(new Date(`2026-12-24T${time}:00+05:00`)).then(() => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))));
+  await ctx.setGeolocation({ latitude: 25.002, longitude: 67.0299 });
+  await look("13:16");
+  await expect(row("Far Masjid")).toContainText(/Easy to make · \d min walk/);
+  await expect(page.locator("main li")).toHaveCount(1);
+  await ctx.setGeolocation({ latitude: 24.8138, longitude: 67.0299 });
+  await page.clock.setFixedTime(new Date("2026-12-24T13:10:00+05:00"));
+  await page.getByRole("button", { name: "Near me" }).click();
+  await expect(row("Late Masjid")).toBeVisible();
+  await page.getByRole("button", { name: "Catch a jamaat" }).click();
+  await expect(page.locator("main li")).toHaveCount(2);
   // Turned off again, everything is back, and it is said which ones are too far.
   await page.getByRole("button", { name: "Catch a jamaat" }).click();
   await expect(page.locator("main li")).toHaveCount(5);
@@ -58,6 +75,22 @@ test("catch a jamaat shows only what can still be reached", async ({ browser }) 
   await expect(page.getByText("Only 4 mosques have jamaat times here so far.")).toBeVisible();
   await page.getByRole("button", { name: "Show mosques near me" }).click();
   await expect(row("Silent Masjid")).toBeVisible();
+});
+test("what came with the page stays when the full list does not arrive, and a refused location does not hide the count", async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: "block" }), page = await ctx.newPage();
+  await page.route("**/api/mosques", (r) => r.abort());
+  await page.goto("/");
+  await expect(page.getByText("The mosque list did not load.")).toBeVisible();
+  await expect(page.locator("main li")).toHaveCount(30);
+  await page.unroute("**/api/mosques");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("The mosque list did not load.")).toBeHidden();
+  await page.getByRole("button", { name: "Catch a jamaat" }).click();
+  await expect(page.getByText("We could not get your location.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /\d mosques/ })).toBeVisible();
+  await page.getByRole("searchbox").fill("clifton");
+  await expect(page.getByText("We could not get your location.")).toBeHidden();
+  await ctx.close();
 });
 test("near me sorts by distance", async ({ browser }) => {
   const ctx = await browser.newContext({ geolocation: { latitude: 24.8138, longitude: 67.0299 }, permissions: ["geolocation"] });

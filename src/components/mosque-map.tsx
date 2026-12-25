@@ -10,7 +10,7 @@ export type Camera = { center: [number, number]; zoom: number };
 type Props = {
   items: Listing[]; selected: string | null; me: Point | null; label: string;
   /** Changing `key` moves the map; the same key again does nothing. */
-  focus: { key: string; points: Point[]; zoom?: number } | null;
+  focus: { key: string; points: Point[]; zoom?: number; /** Zoom out to it as well, not only in. */ exact?: boolean } | null;
   /** Where to open, when coming back to a map that had been moved. */
   start: Camera | null;
   nameOf: (l: Listing) => string; onSelect: (id: string | null) => void; onMove: (b: Bounds, c: Camera) => void; onFail: () => void;
@@ -38,7 +38,7 @@ export function MosqueMap(props: Props) {
   const focusNow = () => {
     const m = map.current, f = latest.current.focus;
     if (!m || !f?.points.length) return;
-    if (f.points.length === 1) return void m.easeTo({ center: [f.points[0]!.lng, f.points[0]!.lat], zoom: Math.max(m.getZoom(), f.zoom ?? 15) });
+    if (f.points.length === 1) return void m.easeTo({ center: [f.points[0]!.lng, f.points[0]!.lat], zoom: f.exact ? f.zoom : Math.max(m.getZoom(), f.zoom ?? 15) });
     const lat = f.points.map((p) => p.lat), lng = f.points.map((p) => p.lng);
     m.fitBounds([[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]], { padding: 50, maxZoom: 15 });
   };

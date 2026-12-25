@@ -48,11 +48,18 @@ const LONG: [RegExp, string][] = [
   [/^Shahrah-e-Faisal$/, "Shara Sharea Faisal Drigh Road"], [/^M\.A\. Jinnah Road$/, "Bunder Road Mohammad Ali Jinnah"], [/Buffer ?zone/i, "Buffer Zone Bufferzone"],
 ];
 const long = (name: string) => LONG.filter(([re]) => re.test(name)).map(([, s]) => s);
-export const haystack = (l: Listing) => {
-  const places = [l.area, l.town, ...(l.also ?? [])].filter((x) => x !== undefined);
+/** The same few hundred places come up thousands of times, so each is worked out once. */
+const placeHays = new Map<string, string>();
+const placeHay = (name: string) => {
+  let hay = placeHays.get(name);
   // Folded one by one, or the end of one name and the start of the next would read as initials.
-  return ` ${[l.en, l.ur, ...places, ...places.flatMap(long), ...places.map((p) => urduPlace(p))].filter((x) => !!x).map((x) => fold(x!)).join(" ")}`;
+  if (hay === undefined) placeHays.set(name, hay = [name, ...long(name), urduPlace(name)].filter((x) => !!x).map((x) => fold(x!)).join(" "));
+  return hay;
 };
+const nameHays = new Map<string, string>();
+const nameHay = (name: string) => { let hay = nameHays.get(name); if (hay === undefined) nameHays.set(name, hay = fold(name)); return hay; };
+export const haystack = (l: Listing) =>
+  ` ${[...[l.en, l.ur].filter((x) => !!x).map((x) => nameHay(x!)), ...[l.area, l.town, ...(l.also ?? [])].filter((x) => !!x).map((x) => placeHay(x!))].join(" ")}`;
 /** Prepares a search once, to try on many listings. */
 export const matcher = (query: string) => {
   const q = fold(query), parts = q.split(" ").filter((w) => w !== "e" || q === w).map((w) => ` ${w}`), joined = q.replaceAll(" ", "");
@@ -94,10 +101,14 @@ export const metresBetween = (a: Point, b: Point) => {
   const x = (b.lng - a.lng) * r * Math.cos(((a.lat + b.lat) / 2) * r);
   return Math.hypot(x, (b.lat - a.lat) * r) * 6_371_000;
 };
-/** Minutes to get there: on foot when it is close, otherwise by bike or car at 20 km/h with time to park. Roads are longer than a straight line. */
+/**
+ * Minutes to get there: on foot when it is close, otherwise by bike or car at 20 km/h with time to park. Roads are longer
+ * than a straight line. A farther mosque never takes less time than a nearer one, so nothing near is hidden behind it.
+ */
+const ON_FOOT = 10;
 export const travel = (metres: number): { minutes: number; walk: boolean } => {
   const walk = Math.ceil((metres * 1.3) / 80), ride = Math.ceil((metres * 1.4) / 333) + 3;
-  return walk <= Math.max(10, ride) ? { minutes: walk, walk: true } : { minutes: ride, walk: false };
+  return walk <= ON_FOOT ? { minutes: walk, walk: true } : { minutes: Math.max(ON_FOOT, ride), walk: false };
 };
 export type Reach = ReturnType<typeof stillToCome>[number] & ReturnType<typeof travel> & { easy: boolean };
 /** How far ahead it is worth looking, in minutes. */

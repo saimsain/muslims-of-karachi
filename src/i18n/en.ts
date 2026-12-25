@@ -18,7 +18,7 @@ export const en = {
   "home.allTowns": "All of Karachi", "home.town": "Town", "home.count": "{n} mosques", "home.countOne": "1 mosque",
   "home.inView": "in this part of the map", "home.showAll": "Show them all", "home.noneHere": "No mosque that matches is in this part of the map.", "home.none": "No mosque matches that.", "home.noneHelp": "Try a shorter word or clear the filters. If the mosque is missing, you can add it.",
   "home.clear": "Clear filters", "home.more": "Show more", "home.list": "List", "home.map": "Map",
-  "home.loadError": "The mosque list did not load. Check your connection and try again.", "home.retry": "Try again", "home.loading": "Loading mosques…",
+  "home.loadError": "The mosque list did not load. Check your connection and try again.", "home.oldList": "This is the list from your last visit. We could not get today's.", "home.retry": "Try again", "home.loading": "Loading mosques…",
   "map.zoomIn": "Zoom in", "map.zoomOut": "Zoom out", "map.credits": "Who made this map",
   "home.mapLoading": "Loading the map…", "home.close": "Nothing matches that spelling. These are close:",
   "home.mapError": "The map could not start on this device. The list still works.",
@@ -26,6 +26,7 @@ export const en = {
   "catch.walk": "{n} min walk", "catch.ride": "about {n} min by bike or car",
   "catch.help": "Jamaats in the next 90 minutes that you can still reach. Travel times are a rough guess, and traffic can take longer.",
   "catch.none": "We know of no jamaat you can still reach in the next 90 minutes.", "catch.noneHelp": "Only {n} mosques have jamaat times here so far. If you know the times at one near you, please add them.", "catch.near": "Show mosques near me",
+  "catch.noMatch": "There are jamaats you can still reach, but none of them match your search or filters.", "catch.clear": "Show all I can reach",
   "filter.times": "Has jamaat times", "filter.jumuah": "Jumuah held", "filter.women": "Women's space", "filter.parking": "Parking",
   "filter.wheelchair": "Step-free", "filter.verified": "Run by its caretaker",
 
