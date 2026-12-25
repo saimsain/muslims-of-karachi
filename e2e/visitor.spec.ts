@@ -53,18 +53,6 @@ test("catch a jamaat shows only what can still be reached", async ({ browser }) 
   await expect(page.getByText("none of them match your search or filters")).toBeVisible();
   await page.getByRole("button", { name: "Show all I can reach" }).click();
   await expect(page.locator("main li")).toHaveCount(2);
-  // Six minutes later the visitor is somewhere else, so the old position is not trusted.
-  const look = (time: string) => page.clock.setFixedTime(new Date(`2026-12-24T${time}:00+05:00`)).then(() => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))));
-  await ctx.setGeolocation({ latitude: 25.002, longitude: 67.0299 });
-  await look("13:16");
-  await expect(row("Far Masjid")).toContainText(/Easy to make · \d min walk/);
-  await expect(page.locator("main li")).toHaveCount(1);
-  await ctx.setGeolocation({ latitude: 24.8138, longitude: 67.0299 });
-  await page.clock.setFixedTime(new Date("2026-12-24T13:10:00+05:00"));
-  await page.getByRole("button", { name: "Near me" }).click();
-  await expect(row("Late Masjid")).toBeVisible();
-  await page.getByRole("button", { name: "Catch a jamaat" }).click();
-  await expect(page.locator("main li")).toHaveCount(2);
   // Turned off again, everything is back, and it is said which ones are too far.
   await page.getByRole("button", { name: "Catch a jamaat" }).click();
   await expect(page.locator("main li")).toHaveCount(5);
@@ -75,6 +63,17 @@ test("catch a jamaat shows only what can still be reached", async ({ browser }) 
   await expect(page.getByText("Only 4 mosques have jamaat times here so far.")).toBeVisible();
   await page.getByRole("button", { name: "Show mosques near me" }).click();
   await expect(row("Silent Masjid")).toBeVisible();
+  // Later, and somewhere else: the old position is not trusted.
+  await page.clock.setFixedTime(new Date("2026-12-24T13:10:00+05:00"));
+  await page.reload();
+  await page.getByRole("button", { name: "Catch a jamaat" }).click();
+  await expect(row("Near Masjid")).toContainText("Easy to make");
+  await ctx.setGeolocation({ latitude: 25.002, longitude: 67.0299 });
+  await page.clock.setFixedTime(new Date("2026-12-24T13:16:00+05:00"));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(row("Far Masjid")).toContainText(/Easy to make · \d min walk/);
+  await expect(page.locator("main li")).toHaveCount(1);
+  await ctx.close();
 });
 test("what came with the page stays when the full list does not arrive, and a refused location does not hide the count", async ({ browser }) => {
   const ctx = await browser.newContext({ serviceWorkers: "block" }), page = await ctx.newPage();

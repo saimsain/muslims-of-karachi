@@ -19,16 +19,22 @@ const boxed = (list: { name: string; ways: number[][] }[]) => list.map((z) => {
   return { ...z, s: Math.min(...y) - PAD, n: Math.max(...y) + PAD, w: Math.min(...x) - PAD, e: Math.max(...x) + PAD };
 });
 /** Smallest first. */
-const zones = boxed(known.zones), roads = boxed(known.roads);
+const zones = boxed(known.zones);
+/** Each piece of road has its own box: one around a road across the whole city would catch everything. */
+const roads = boxed(known.roads.flatMap((r) => r.ways.map((w) => ({ name: r.name, ways: [w] }))));
 const at = <Z extends { s: number; n: number; w: number; e: number }>(list: Z[], lat: number, lng: number) => list.filter((z) => lat > z.s && lat < z.n && lng > z.w && lng < z.e);
 /** Large places that hold many neighbourhoods. A neighbourhood inside one is the better answer. */
 const WIDE = new Set(["PECHS", "Nazimabad", "FB Area", "Clifton", "Gulistan-e-Johar", "DHA", "Korangi Industrial Area", "Bahria Town", "Buffer Zone", "SMCHS"]);
 
 const metres = (lat: number, lng: number, b: number, a: number) => Math.hypot((a - lng) * Math.cos((lat * Math.PI) / 180), b - lat) * 111_195;
+/** The areas in strips about a kilometre high, so that only those nearby are measured. */
+const strips = new Map<number, typeof areas>();
+const strip = (lat: number) => Math.floor(lat * 100);
+for (const a of areas) { const s = strips.get(strip(a[1])); if (s) s.push(a); else strips.set(strip(a[1]), [a]); }
 const nearest = (lat: number, lng: number, within: number, ok: (b: number, a: number) => boolean = () => true) => {
   let area: string | null = null, best = within;
   const near = within / 111_195;
-  for (const [name, a, b] of areas) {
+  for (let s = strip(lat - near); s <= strip(lat + near); s++) for (const [name, a, b] of strips.get(s) ?? []) {
     if (Math.abs(a - lat) > near) continue;
     const d = metres(lat, lng, a, b);
     if (d < best && ok(a, b)) [area, best] = [name, d];

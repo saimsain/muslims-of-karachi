@@ -40,13 +40,15 @@ Choices made while building V1, and why. `docs/product-concept.md` is the origin
 
 - A mosque's neighbourhood is worked out from its pin, against outlines from OpenStreetMap (`src/lib/localities.json`, made by `scripts/build-localities.mjs`). Before, it was the nearest named dot on the map, so nothing was ever "in PECHS". Each live deploy brings stored names in step; nobody types them, so no edit is lost, and page addresses stay as they are.
 - The list also carries the other names for a spot: the wider place, a main road within 300 m, a few landmarks. Long forms, common spellings and Urdu place names are added in the browser.
+- Roads and long forms count only when typed as a phrase ("jinnah road", "pakistan employees"), never word by word. Otherwise "ali masjid" finds everything beside M.A. Jinnah Road.
 - When nothing is spelled as typed, words of four letters or more may have one letter wrong, and the page says it is showing close matches.
 
 ## Catching a jamaat
 
-- Shows jamaats in the next 90 minutes that can still be reached. Travel is a rough guess from the straight distance: 80 m a minute on foot when near, otherwise 20 km/h and three minutes to park. The page says it is a guess.
+- Shows jamaats in the next 90 minutes that can still be reached. Travel is a rough guess from the straight distance: 80 m a minute on foot when near, otherwise 20 km/h and three minutes to park, and never less than ten. The page says it is a guess.
 - Only times a mosque or a visitor gave are used, never calculated ones. With few times known, the page says how few and asks for more.
 - On Fridays every Jumuah counts, so the second is offered when the first is out of reach. The talk is shown apart from the jamaat.
+- A position more than five minutes old is looked up again before anything is said about leaving.
 - The position never leaves the phone.
 
 ## Trust model

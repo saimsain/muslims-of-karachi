@@ -7,7 +7,7 @@ const WHOLE: Record<string, string> = {
   "Bahria Town": "بحریہ ٹاؤن", Bahadurabad: "بہادر آباد", "Surjani Town": "سرجانی ٹاؤن", "Buffer Zone": "بفر زون", Mahmudabad: "محمود آباد", "Azam Basti": "اعظم بستی", "Model Colony": "ماڈل کالونی",
   "Moosa Colony": "موسیٰ کالونی", "Ittehad Town": "اتحاد ٹاؤن", "Gulshan-e-Hadeed": "گلشنِ حدید", "Gulshan-e-Maymar": "گلشنِ معمار", Kharadar: "کھارادر", "Aram Bagh": "آرام باغ", Azizabad: "عزیز آباد", "PIB Colony": "پی آئی بی کالونی",
   "Civil Lines": "سول لائنز", Gizri: "گزری", "Sher Shah": "شیر شاہ", Metroville: "میٹروول", Saudabad: "سعود آباد", "Shah Latif Town": "شاہ لطیف ٹاؤن", "Korangi Industrial Area": "کورنگی صنعتی علاقہ",
-  "Tariq Road": "طارق روڈ", "Shahrah-e-Faisal": "شاہراہِ فیصل", "I.I. Chundrigar Road": "آئی آئی چندریگر روڈ", "M.A. Jinnah Road": "ایم اے جناح روڈ", "Burns Road": "برنس روڈ", "Rashid Minhas Road": "راشد منہاس روڈ", "Gol Masjid": "گول مسجد", "Nagan Chowrangi": "ناگن چورنگی", "Boat Basin": "بوٹ بیسن", "Water Pump": "واٹر پمپ",
+  "Tariq Road": "طارق روڈ", "University Road": "یونیورسٹی روڈ", "Shahrah-e-Pakistan": "شاہراہِ پاکستان", "Shahrah-e-Faisal": "شاہراہِ فیصل", "I.I. Chundrigar Road": "آئی آئی چندریگر روڈ", "M.A. Jinnah Road": "ایم اے جناح روڈ", "Burns Road": "برنس روڈ", "Rashid Minhas Road": "راشد منہاس روڈ", "Gol Masjid": "گول مسجد", "Nagan Chowrangi": "ناگن چورنگی", "Boat Basin": "بوٹ بیسن", "Water Pump": "واٹر پمپ",
 };
 const PART: Record<string, string> = { Block: "بلاک", Sector: "سیکٹر", Phase: "فیز" };
 /** The Urdu for a place, with "Block 5" and the like translated, or null when we do not have it. */

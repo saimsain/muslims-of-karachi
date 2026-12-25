@@ -32,7 +32,8 @@ test("works offline after one visit", async ({ page, context }) => {
   await page.goto("/");
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => new Promise<void>((ok) => (navigator.serviceWorker.controller ? ok() : navigator.serviceWorker.addEventListener("controllerchange", () => ok())))));
   await page.reload();
-  await expect(page.locator("main li")).toHaveCount(30);
+  // The first mosques come with the page, so wait until the whole list has been put away.
+  await expect.poll(() => page.evaluate(async () => !!(await caches.match("/api/mosques")))).toBe(true);
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator("main li")).toHaveCount(30);

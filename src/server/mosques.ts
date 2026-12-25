@@ -386,7 +386,9 @@ export async function revokeMosque(db: Db, mod: User, mosqueId: string, restore:
     await tx.update(mosques).set({ needsReview: true }).where(eq(mosques.vouchedBy, m.id));
     const [given] = restore ? await tx.select().from(history).where(and(eq(history.mosqueId, m.id), sql`${history.action} like 'verified:%'`)).orderBy(desc(history.createdAt)).limit(1) : [];
     const old = (given?.before ?? {}) as Partial<Mosque>;
-    const back = Object.fromEntries(RESTORABLE.filter((k) => k in old).map((k) => [k, /At$/.test(k) && old[k] ? new Date(old[k] as string) : old[k]]));
+    const kept = Object.fromEntries(RESTORABLE.filter((k) => k in old).map((k) => [k, /At$/.test(k) && old[k] ? new Date(old[k] as string) : old[k]]));
+    // The neighbourhood follows the pin, and its name may have been corrected since.
+    const area = given && placeOf(old.latitude ?? m.latitude, old.longitude ?? m.longitude).area, back = area ? { ...kept, area } : kept;
     await tx.update(mosques).set({ ...back, isVerified: false, verifiedVia: null, verifiedAt: null, vouchedBy: null, needsReview: false, updatedAt: new Date() }).where(eq(mosques.id, m.id));
     if (restore) await tx.delete(confirmations).where(eq(confirmations.mosqueId, m.id));
     await record(tx, m.id, mod.id, "revoked", snapshot(m), back);

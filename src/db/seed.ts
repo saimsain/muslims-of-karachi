@@ -21,7 +21,7 @@ export async function seedMosques(db: Db): Promise<number> {
   const free = (slug: string) => { let s = slug; for (let n = 2; taken.has(s); n++) s = `${slug}-${n}`; taken.add(s); return s; };
   const rows = listed.filter((m) => !known.has((m.osm ?? m.google)!)).map((m) => ({
     slug: free(m.slug), osmId: m.osm, googleId: m.google, unchecked: !!m.google, nameEn: m.nameEn, nameUr: m.nameUr, latitude: m.lat, longitude: m.lng,
-    area: m.area, town: m.town, address: m.street, wheelchair: m.wheelchair,
+    area: placeOf(m.lat, m.lng).area ?? m.area, town: m.town, address: m.street, wheelchair: m.wheelchair,
   }));
   let added = 0;
   for (let i = 0; i < rows.length; i += 500) {

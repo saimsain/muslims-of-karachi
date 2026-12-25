@@ -21,8 +21,8 @@ type Props = { first: Listing[]; initialNow: string; towns: { town: string; n: n
 type Here = Point & { at: number };
 /** How long a position is good for saying "leave now". People move. */
 const POSITION_MS = 5 * 60_000;
-const whereAmI = () => new Promise<Here>((found, lost) => navigator.geolocation
-  ? navigator.geolocation.getCurrentPosition(({ coords }) => found({ lat: coords.latitude, lng: coords.longitude, at: Date.now() }), lost, { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 })
+const whereAmI = (maximumAge = 60_000) => new Promise<Here>((found, lost) => navigator.geolocation
+  ? navigator.geolocation.getCurrentPosition(({ coords }) => found({ lat: coords.latitude, lng: coords.longitude, at: Date.now() }), lost, { enableHighAccuracy: true, timeout: 12_000, maximumAge })
   : lost(new Error("no geolocation")));
 
 /** How the page was left. Kept on its entry in the browser's history, so Back returns to the same place. */
@@ -113,7 +113,7 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
   useEffect(() => {
     if (!ready || !catching || sure || asking.current || document.visibilityState !== "visible") return;
     asking.current = true;
-    whereAmI().then(setMe, () => { setCatching(false); setLocating("denied"); }).finally(() => { asking.current = false; });
+    whereAmI(0).then(setMe, () => { setCatching(false); setLocating("denied"); }).finally(() => { asking.current = false; });
   }, [ready, catching, sure, now]);
   const minute = Math.floor(now.getTime() / 60_000);
   /** The jamaats within reach, worked out again each minute. */
