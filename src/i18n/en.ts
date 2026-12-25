@@ -117,6 +117,7 @@ export const en = {
   "notFound.title": "That page is not here", "notFound.body": "The mosque may have been removed, or the link may be wrong.",
 
   "err.offline": "The connection dropped, so this may not have been sent. What you typed is still here. Please try again.",
+  "err.updated": "This website was updated while the page was open. Please reload the page and enter it again.", "err.reload": "Reload",
   "err.generic": "Something went wrong on our side. Please try again.", "err.tooMany": "Too many tries. Please wait a while and try again.", "err.notAllowed": "You do not have access to do that.",
   "err.photoFile": "That picture could not be opened. Try another photo.", "err.photoBusy": "Photos cannot be read right now. Please type the times in below.", "err.photoNone": "No jamaat times could be read in that photo. Try a straighter, closer one, or type them in below.",
   "err.notFound": "That mosque is no longer listed.", "err.invalid": "Something in the form is not right. Please check it.", "err.contact": "Enter a Pakistani mobile number or an email address.",

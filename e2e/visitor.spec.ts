@@ -192,3 +192,21 @@ test("a forgotten password: WhatsApp for a number, then a moderator's link", asy
   await page.getByRole("button", { name: "Save password" }).click();
   await expect(page).toHaveURL(/my-mosque/);
 });
+test("a page left open while the site is updated asks to be reloaded", async ({ browser }) => {
+  const page = await visitor(browser, 13);
+  await page.goto("/sign-in");
+  // An older page asks for something the new server does not know.
+  await page.route("**/sign-in", (r) => (r.request().method() === "POST" ? r.continue({ headers: { ...r.request().headers(), "next-action": "60" + "0".repeat(40) } }) : r.continue()));
+  const send = async () => {
+    await page.getByLabel("Mobile number or email").fill("0300 9990000");
+    await page.getByLabel("Password").fill("moderator-test");
+    await page.locator("form").getByRole("button", { name: "Sign in", exact: true }).click();
+  };
+  await send();
+  await expect(page.getByRole("alert").filter({ hasText: "This website was updated" })).toBeVisible();
+  await page.unroute("**/sign-in");
+  await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Reload" }).click()]);
+  await page.waitForLoadState("networkidle"); // The form works once its script has started.
+  await send();
+  await expect(page).toHaveURL(/my-mosque/);
+});
