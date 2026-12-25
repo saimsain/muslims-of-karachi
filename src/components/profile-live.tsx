@@ -62,7 +62,7 @@ export function PrayerStarts({ initialNow }: { initialNow: string }) {
   ];
   return (
     <dl className="mt-3 divide-y divide-line">
-      {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-1.5"><dt className="text-soft">{t(k)}</dt><dd>{v}</dd></div>)}
+      {rows.map(([k, v]) => <div key={k} className="flex flex-wrap justify-between gap-x-4 py-1.5"><dt className="text-soft">{t(k)}</dt><dd>{v}</dd></div>)}
     </dl>
   );
 }

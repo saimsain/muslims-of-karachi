@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 // Runs against the production build with a throwaway embedded database: `npm run build` first.
-const PORT = 3100;
+const PORT = Number(process.env.E2E_PORT ?? 3100);
 export default defineConfig({
   testDir: "e2e", timeout: 45_000, expect: { timeout: 10_000 }, workers: 2, fullyParallel: false, retries: 0, reporter: "list",
   // PLAYWRIGHT_CHANNEL=chrome uses the Chrome already installed instead of a downloaded browser.

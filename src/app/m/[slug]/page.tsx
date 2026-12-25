@@ -109,10 +109,10 @@ export default async function MosquePage({ params }: PageProps<"/m/[slug]">) {
           {known && !card && <p className="mt-2 text-sm text-soft">{t(wrong ? "share.wrong" : "share.stale")}</p>}
         </section>
 
-        <div className="mt-10 grid items-start gap-6 md:grid-cols-2">
+        <div className="mt-10 grid grid-cols-1 items-start gap-6 md:grid-cols-2">
           <section className="card p-5" aria-labelledby="facts">
             <h2 id="facts" className="text-xl">{t("m.about")}</h2>
-            <dl className="mt-3 divide-y divide-line">{facts.map(([k, v]) => <div key={k} className="grid grid-cols-[2fr_3fr] gap-4 py-2"><dt className="text-soft">{k}</dt><dd dir="auto">{v}</dd></div>)}</dl>
+            <dl className="mt-3 divide-y divide-line">{facts.map(([k, v]) => <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2"><dt className="wrap-anywhere text-soft">{k}</dt><dd className="wrap-anywhere" dir="auto">{v}</dd></div>)}</dl>
             {m.notes && <><h3 className="mt-4 font-semibold">{t("m.notes")}</h3><p className="mt-1 whitespace-pre-line" dir="auto">{m.notes}</p></>}
             <p className="mt-2 flex flex-wrap gap-x-5 text-sm"><Link className="link tap" href={`/m/${m.slug}/correct`}>{t("m.fix")}</Link><Link className="link tap" href={`/m/${m.slug}/report`}>{t("m.report")}</Link></p>
           </section>

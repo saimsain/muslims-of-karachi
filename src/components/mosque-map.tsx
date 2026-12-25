@@ -97,6 +97,8 @@ export function MosqueMap(props: Props) {
         m.on("mouseleave", layer, () => { m.getCanvas().style.cursor = ""; });
       }
       m.on("moveend", () => {
+        // A map that failed or was put away still reports a last move, showing nothing. It must not empty the list.
+        if (gone || !m.getContainer().clientWidth) return;
         const b = m.getBounds(), c = m.getCenter();
         latest.current.onMove({ w: b.getWest(), s: b.getSouth(), e: b.getEast(), n: b.getNorth() }, { center: [c.lng, c.lat], zoom: m.getZoom() });
       });

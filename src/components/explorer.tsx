@@ -10,6 +10,7 @@ import { cityNow, dayStarts, KARACHI } from "@/lib/times";
 import { placeText } from "@/lib/urdu-places";
 import type { Bounds, Camera, MosqueMap } from "./mosque-map";
 import { NextLine } from "./next-line";
+import { useEarly } from "./early";
 import { useMosques } from "./use-mosques";
 import { useNow } from "./use-now";
 
@@ -54,6 +55,8 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
   const [camera, setCamera] = useState<Camera | null>(null);
   const [ready, setReady] = useState(false);
   const scrollTo = useRef(0);
+  const top = useRef<HTMLElement>(null);
+  useEarly(top);
   const query = useDeferredValue(q);
 
   // The address is what counts: on Back, and offline, the page itself was made for a different search.
@@ -159,7 +162,7 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
     if (id) requestAnimationFrame(() => cards.current?.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   }, []);
   const onMove = useCallback((b: Bounds, c: Camera) => { setBounds(b); setCamera(c); setShown(PAGE); setFocus(null); }, []);
-  const onFail = useCallback(() => { setMapFailed(true); setView("list"); }, []);
+  const onFail = useCallback(() => { setMapFailed(true); setView("list"); setBounds(null); }, []);
 
   const city = cityNow(now);
   const starts = dayStarts(now);
@@ -189,7 +192,7 @@ export function Explorer({ first, initialNow, towns, total, initial }: Props) {
 
   return (
     <div onClickCapture={(e) => { if ((e.target as Element).closest("a")) remember(); }} className="lg:grid lg:h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(24rem,31rem)_1fr]">
-      <section className={`flex min-h-0 flex-col ${view === "map" ? "max-lg:hidden" : ""}`} aria-label={t("nav.find")}>
+      <section ref={top} className={`flex min-h-0 flex-col ${view === "map" ? "max-lg:hidden" : ""}`} aria-label={t("nav.find")}>
         <div className="border-b border-line bg-paper px-4 pb-3 pt-4">
           <h1 className="text-2xl sm:text-[1.75rem]">{t(city.begun ? "home.begun" : "home.next", { prayer })}</h1>
           <p className="mt-1 text-soft">

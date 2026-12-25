@@ -3,6 +3,8 @@ let n = 0;
 /** A separate visitor with their own address, so tests do not use up each other's rate limits. */
 export async function visitor(browser: Browser, seed: number): Promise<Page> {
   const ctx = await browser.newContext({ extraHTTPHeaders: { "x-real-ip": `10.${seed}.0.${++n}` } });
+  // That extra header makes the browser ask the map server for permission first, which it refuses. Playwright answers for it here.
+  await ctx.route("https://tiles.openfreemap.org/**", (r) => r.continue());
   return ctx.newPage();
 }
 export async function register(page: Page, name: string, phone: string) {

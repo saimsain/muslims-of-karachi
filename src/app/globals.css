@@ -48,6 +48,9 @@
   .btn-danger { background: var(--color-paper); color: var(--color-brick); border: 1px solid #dcb3aa; }
   .btn-danger:hover { background: var(--color-brick-pale); }
   .btn:disabled { opacity: .55; cursor: default; }
+  /* Waiting for the page's script. It only looks that way if the wait is long enough to notice. */
+  .btn[data-waiting] { opacity: 1; animation: waiting 0s .6s forwards; }
+  @keyframes waiting { to { opacity: .55; } }
   html:lang(ur) .btn { line-height: 1.9; }
   .link { color: var(--color-cobalt); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .link:hover { text-decoration-thickness: 2px; }

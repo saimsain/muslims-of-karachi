@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef } from "react";
 import type { Key } from "@/i18n";
 import { useLang } from "@/i18n/client";
+import { useEarly, useStarted } from "./early";
 
 export function Field({ label, help, children }: { label: string; help?: string; children: (p: { id: string; "aria-describedby"?: string }) => React.ReactNode }) {
   const id = useId();
@@ -48,5 +49,7 @@ export function Problem({ err, more }: { err: Key | null; more?: string }) {
 }
 export function Submit({ busy, children, disabled }: { busy: boolean; children: React.ReactNode; disabled?: boolean }) {
   const { t } = useLang();
-  return <button type="submit" className="btn btn-main w-full sm:w-auto" disabled={busy || disabled}>{busy ? t("form.sending") : children}</button>;
+  const button = useRef<HTMLButtonElement>(null), started = useStarted();
+  useEarly(button);
+  return <button ref={button} type="submit" className="btn btn-main w-full sm:w-auto" data-waiting={started ? undefined : ""} disabled={busy || disabled || !started}>{busy ? t("form.sending") : children}</button>;
 }

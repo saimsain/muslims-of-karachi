@@ -91,6 +91,48 @@ test("what came with the page stays when the full list does not arrive, and a re
   await expect(page.getByText("We could not get your location.")).toBeHidden();
   await ctx.close();
 });
+test("the list is whole when the map cannot start", async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: "block" }), page = await ctx.newPage();
+  await page.route("**/styles/positron", (r) => r.abort());
+  await page.goto("/?q=halari memon");
+  await expect(page.getByText("The map could not start on this device.")).toBeVisible();
+  await page.waitForTimeout(1500); // What went wrong came a moment later.
+  await expect(page.locator("main li").first()).toContainText("Halari Memon");
+  await expect(page.getByText("in this part of the map")).toHaveCount(0);
+  await ctx.close();
+});
+test("what is typed before the page's script starts is kept", async ({ browser }) => {
+  const { register } = await import("./helpers");
+  const ctx = await browser.newContext({ serviceWorkers: "block" }), page = await ctx.newPage();
+  await page.goto("/sign-in");
+  await register(page, "Early Bird", "0300 1110077");
+  await expect(page).toHaveURL(/my-mosque/);
+  await ctx.clearCookies();
+  // A connection on which the words arrive long before the scripts.
+  let arrive = () => {};
+  const slowly = async (path: string) => {
+    const wait = new Promise<void>((r) => { arrive = r; });
+    await page.unrouteAll();
+    await page.route("**/_next/static/chunks/**/*.js*", async (r) => { await wait; await r.continue(); });
+    await page.goto(path, { waitUntil: "commit" });
+  };
+  await slowly("/sign-in");
+  await page.getByLabel("Mobile number or email").fill("0300 1110077");
+  await page.getByLabel("Password").fill("a good password");
+  const send = page.locator("form").getByRole("button", { name: "Sign in", exact: true });
+  await expect(send).toBeDisabled();
+  await page.getByLabel("Password").press("Enter");
+  arrive();
+  await send.click();
+  await expect(page).toHaveURL(/my-mosque/);
+  await slowly("/");
+  await page.getByRole("searchbox").fill("halari memon");
+  await page.getByRole("combobox").selectOption("Gulshan-e-Iqbal");
+  arrive();
+  await expect(page).toHaveURL(/q=halari\+memon&town=Gulshan/);
+  await expect(page.locator("main li").first()).toContainText("Halari Memon");
+  await ctx.close();
+});
 test("near me sorts by distance", async ({ browser }) => {
   const ctx = await browser.newContext({ geolocation: { latitude: 24.8138, longitude: 67.0299 }, permissions: ["geolocation"] });
   const page = await ctx.newPage();
